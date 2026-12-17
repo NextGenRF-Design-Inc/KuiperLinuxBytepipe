@@ -5,7 +5,8 @@ if [[ ${1:-} == --help ]]; then
 Usage: bash sw/use-prebuilt-xsa.sh [--variant basic|dpd_pl_fh|legacy] 3CG|3EG
 
   --variant  which prebuilt XSA to use. Default: basic.
-             There is no XSA kept for the dpd variant, and dpd_pl_fh is 3CG only.
+             There is no XSA kept for the dpd variant; basic and dpd_pl_fh
+             both have 3CG and 3EG.
 USAGE
     exit 0
 fi
@@ -24,9 +25,6 @@ esac
 
 [[ $# == 1 ]] || fail 'Expected model.'
 model_required "$1"
-if [[ $VARIANT == dpd_pl_fh && $MODEL != 3CG ]]; then
-    fail "Variant dpd_pl_fh has no $MODEL XSA; only 3CG."
-fi
 [[ $VARIANT == legacy ]] && VARIANT=basic/legacy-0x84a0a000
 workspace
 copy_file "$MY_APP_DIR/prebuilt/$VARIANT/$MODEL/system_top.xsa" "$WORKSPACE/system_top.xsa"

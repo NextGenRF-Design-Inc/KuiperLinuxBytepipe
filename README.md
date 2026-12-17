@@ -64,7 +64,7 @@ Choose prebuilt or compiled files for each component. Each script performs its c
 bash sw/use-prebuilt-boot-bin.sh 3CG "$BOOT_PATH"
 ```
 
-For a variant other than `basic` (3CG only):
+For a variant other than `basic`:
 
 ```bash
 bash sw/use-prebuilt-boot-bin.sh --variant dpd_pl_fh 3CG "$BOOT_PATH"

@@ -67,12 +67,16 @@ configuration.
 
 ### `dpd/` — DPD bitstream
 
-`BOOT_3CG_dpd.BIN` and `system_dpd.dtb`, a matched pair from the DPD work. No
-3EG counterpart.
+`BOOT_3CG_dpd.BIN` and `system_dpd.dtb`, a matched pair from the DPD work.
+**No 3EG counterpart is needed**: `basic` and `dpd` are the same bitstream under
+the current build system, so DPD on a 3EG board is `basic/BOOT_3EG.BIN` +
+`dpd/system_dpd.dtb` + `Image_dpd`. A separate binary would duplicate
+`basic/BOOT_3EG.BIN` byte for byte apart from two build timestamps.
 
 ### `dpd_pl_fh/` — DPD + PL hop generator
 
-`BOOT_3CG_dpd_pl_fh.BIN`, `3CG/system_top.xsa`, `system_dpd_pl_fh.dtb` and
+`BOOT_3CG_dpd_pl_fh.BIN` and `BOOT_3EG_dpd_pl_fh.BIN`, `3CG/` and `3EG/`
+XSAs, `system_dpd_pl_fh.dtb` and
 `VARIANT.txt`. Adds `bytepipe_hop_gen` on the hop pin, **inert until armed** —
 `gpio_o[52]` selects the PL source, `gpio_o[53]` arms, `gpio_o[87:64]` is the
 half-period in 100 MHz clocks. See `hdl/VARIANTS.md`.
@@ -98,7 +102,8 @@ working board. FSBLs are per part, not per variant.
 | `basic/system.dtb` | **no** | the same 4-byte TX1 patch as `system_boost.dtb`, verified by `dtc` diff but not booted |
 | `basic/system_boost_fh0/1/2.dtb` | **no** | as above; they differ from `system_boost.dtb` only in `adi,fh-mode` |
 | `dpd/BOOT_3CG_dpd.BIN`, `dpd/system_dpd.dtb` | **claimed** | `README_dpd.md` records this pair as byte-identical to the 2026-12-03 image used in the kernel-0010 work that reached about −42 dBc. Not re-verified |
-| `dpd_pl_fh/*` | **yes** | 2026-12-17: booted, all cores bound at `0x84A04000`, and the hop generator measured at three half-periods an octave apart, all matching 100 MHz |
+| `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, and the hop generator measured 167 / 83 / 41 ms at the three half-periods |
+| `dpd_pl_fh/*` (3CG) | **yes** | 2026-12-17: booted, all cores bound at `0x84A04000`, and the hop generator measured at three half-periods an octave apart, all matching 100 MHz |
 | `Image_dpd` | **yes** | the kernel running on the bench board |
 | `Image` | **assumed** | stock ADI kernel, not separately exercised |
 | `u-boot.elf`, `boot.scr`, FSBLs | **yes** | every boot on this bench uses them |

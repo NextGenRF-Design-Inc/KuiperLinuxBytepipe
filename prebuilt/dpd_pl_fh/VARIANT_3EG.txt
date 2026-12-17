@@ -1,0 +1,13 @@
+variant:   dpd-plfh
+mode:      lvds
+part:      xczu3eg-sbva484-1-e
+xsa:       system_top.xsa
+hop_gen:   1
+built:     2026-12-17 15:30:52
+timing:    WNS -0.010 ns  WHS 0.010 ns  -> NOT MET -- DO NOT FLASH
+
+Pair with: Image_dpd and a boost device tree, as for the dpd
+variant. Adds bytepipe_hop_gen on the hop pin, controlled by
+gpio_o[52] (select), gpio_o[53] (arm) and gpio_o[87:64]
+(half-period in 100 MHz clocks). Inert until armed. Needs no
+device-tree change: the generator adds no AXI peripheral.
