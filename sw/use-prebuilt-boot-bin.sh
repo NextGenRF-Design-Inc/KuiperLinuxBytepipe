@@ -27,6 +27,14 @@ esac
 
 [[ $# -ge 1 && $# -le 2 ]] || fail 'Expected model and optional BOOT_PATH.'
 model_required "$1"
+
+# Refuse an impossible variant/model pair BEFORE checking the destination: a
+# combination that does not exist is a usage error, and reporting "not a mounted
+# partition" for it names the wrong problem.
+if [[ $VARIANT == dpd || $VARIANT == dpd_pl_fh ]] && [[ $MODEL != 3CG ]]; then
+    fail "Variant '$VARIANT' has no $MODEL image; only 3CG."
+fi
+
 boot_required "${2:-}"
 
 case $VARIANT in
@@ -35,7 +43,4 @@ case $VARIANT in
     dpd)       SRC="prebuilt/dpd/BOOT_3CG_dpd.BIN" ;;
     dpd_pl_fh) SRC="prebuilt/dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN" ;;
 esac
-if [[ $VARIANT == dpd || $VARIANT == dpd_pl_fh ]] && [[ $MODEL != 3CG ]]; then
-    fail "Variant '$VARIANT' has no $MODEL image; only 3CG."
-fi
 copy_file "$MY_APP_DIR/$SRC" "$BOOT_PATH/BOOT.BIN"
