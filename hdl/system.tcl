@@ -234,6 +234,17 @@ proc create_root_design { parentCell } {
   set spi1_miso [ create_bd_port -dir I spi1_miso ]
   set spi1_mosi [ create_bd_port -dir O spi1_mosi ]
   set spi1_sclk [ create_bd_port -dir O spi1_sclk ]
+  # Always-running 100 MHz PS PL clock (sys_ps8/pl_clk0) brought to the top
+  # level so PL logic outside the block design has a clock that is running
+  # from boot and is timed by the tool. dev_clk_in is NOT such a clock: it is
+  # declared at the top level and used nowhere in the shipped design, so it
+  # carries no create_clock and may not be driven at all.
+  #
+  # Created only for the dpd-plfh variant, so the basic and dpd block designs
+  # keep exactly the port list they had before this generator existed.
+  if {[info exists ::bytepipe_hop_gen] && $::bytepipe_hop_gen} {
+    set sys_cpu_clk_out [ create_bd_port -dir O sys_cpu_clk_out ]
+  }
   set tdd_sync [ create_bd_port -dir I tdd_sync ]
   set tdd_sync_cntr [ create_bd_port -dir O tdd_sync_cntr ]
   set tx1_dclk_in_n [ create_bd_port -dir I tx1_dclk_in_n ]
@@ -1288,6 +1299,13 @@ proc create_root_design { parentCell } {
   connect_bd_net -net sys_concat_intc_0_dout [get_bd_pins sys_concat_intc_0/dout] [get_bd_pins sys_ps8/pl_ps_irq0]
   connect_bd_net -net sys_concat_intc_1_dout [get_bd_pins sys_concat_intc_1/dout] [get_bd_pins sys_ps8/pl_ps_irq1]
   connect_bd_net -net sys_cpu_clk [get_bd_pins axi_adrv9001/s_axi_aclk] [get_bd_pins axi_adrv9001_rx1_dma/m_dest_axi_aclk] [get_bd_pins axi_adrv9001_rx1_dma/s_axi_aclk] [get_bd_pins axi_adrv9001_rx2_dma/m_dest_axi_aclk] [get_bd_pins axi_adrv9001_rx2_dma/s_axi_aclk] [get_bd_pins axi_adrv9001_tx1_dma/m_src_axi_aclk] [get_bd_pins axi_adrv9001_tx1_dma/s_axi_aclk] [get_bd_pins axi_adrv9001_tx2_dma/m_src_axi_aclk] [get_bd_pins axi_adrv9001_tx2_dma/s_axi_aclk] [get_bd_pins axi_cpu_interconnect/ACLK] [get_bd_pins axi_cpu_interconnect/M00_ACLK] [get_bd_pins axi_cpu_interconnect/M01_ACLK] [get_bd_pins axi_cpu_interconnect/M02_ACLK] [get_bd_pins axi_cpu_interconnect/M03_ACLK] [get_bd_pins axi_cpu_interconnect/M04_ACLK] [get_bd_pins axi_cpu_interconnect/M05_ACLK] [get_bd_pins axi_cpu_interconnect/S00_ACLK] [get_bd_pins axi_hp1_interconnect/aclk] [get_bd_pins axi_sysid_0/s_axi_aclk] [get_bd_pins clk_wiz_0/clk_in1] [get_bd_pins rom_sys_0/clk] [get_bd_pins sys_ps8/maxihpm0_lpd_aclk] [get_bd_pins sys_ps8/pl_clk0] [get_bd_pins sys_ps8/saxihp1_fpd_aclk] [get_bd_pins sys_rstgen/slowest_sync_clk]
+  # Attach the exported clock port to the net just built, for the dpd-plfh
+  # variant only. Done as a separate call rather than inside the list above:
+  # Tcl runs command substitution before expr, so an inline conditional would
+  # still evaluate get_bd_ports when the port was never created.
+  if {[info exists ::bytepipe_hop_gen] && $::bytepipe_hop_gen} {
+    connect_bd_net [get_bd_ports sys_cpu_clk_out] [get_bd_pins sys_ps8/pl_clk0]
+  }
   connect_bd_net -net sys_cpu_reset [get_bd_pins sys_rstgen/peripheral_reset]
   connect_bd_net -net sys_cpu_resetn [get_bd_pins axi_adrv9001/s_axi_aresetn] [get_bd_pins axi_adrv9001_rx1_dma/m_dest_axi_aresetn] [get_bd_pins axi_adrv9001_rx1_dma/s_axi_aresetn] [get_bd_pins axi_adrv9001_rx2_dma/m_dest_axi_aresetn] [get_bd_pins axi_adrv9001_rx2_dma/s_axi_aresetn] [get_bd_pins axi_adrv9001_tx1_dma/m_src_axi_aresetn] [get_bd_pins axi_adrv9001_tx1_dma/s_axi_aresetn] [get_bd_pins axi_adrv9001_tx2_dma/m_src_axi_aresetn] [get_bd_pins axi_adrv9001_tx2_dma/s_axi_aresetn] [get_bd_pins axi_cpu_interconnect/ARESETN] [get_bd_pins axi_cpu_interconnect/M00_ARESETN] [get_bd_pins axi_cpu_interconnect/M01_ARESETN] [get_bd_pins axi_cpu_interconnect/M02_ARESETN] [get_bd_pins axi_cpu_interconnect/M03_ARESETN] [get_bd_pins axi_cpu_interconnect/M04_ARESETN] [get_bd_pins axi_cpu_interconnect/M05_ARESETN] [get_bd_pins axi_cpu_interconnect/S00_ARESETN] [get_bd_pins axi_hp1_interconnect/aresetn] [get_bd_pins axi_sysid_0/s_axi_aresetn] [get_bd_pins sys_rstgen/peripheral_aresetn]
   connect_bd_net -net sys_ps8_emio_gpio_o [get_bd_ports gpio_o] [get_bd_pins sys_ps8/emio_gpio_o]

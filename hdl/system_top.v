@@ -120,9 +120,70 @@ module system_top (
 
   // instantiations
 
+  // ---------------------------------------------------------------------
+  // PL hop-edge generator for pin-driven frequency hopping.
+  //
+  // The channel enables already have a TDD path inside axi_adrv9001
+  // (rx1_enable = tdd_if1_mode ? tdd_rx1_rf_en : gpio_rx1_enable_in), so the
+  // only signal the PS cannot place accurately in time is the hop line itself.
+  // dgpio_2 is therefore muxed here between the EMIO path (default, and
+  // bit-identical to the design without this block) and the PL generator.
+  //
+  // Control comes from PS GPIO bits that the shipped design only loops back,
+  // so nothing that previously worked is displaced:
+  //   gpio_o[52]      hop_sel  0 = EMIO drives dgpio_2 (default), 1 = PL
+  //   gpio_o[53]      hop_arm  starts the generator
+  //   gpio_o[87:64]   half_period, in sys_cpu_clk cycles between hop edges
+  //
+  // CLOCK CHOICE, and one that was wrong first time round.
+  // The generator runs on sys_cpu_clk -- the PS PL clock pl_clk0, 100 MHz,
+  // exported from the block design for this purpose. It runs from boot,
+  // independently of whether the radio link is up, and the tool constrains it,
+  // so the counter is timed.
+  //
+  // The obvious-looking choice, dev_clk_in, is wrong. It is declared at the
+  // top level and pin-assigned (FMC_HPC0_CLK0_M2C_P) but used NOWHERE in the
+  // shipped design -- the same is true of ADI's own zcu102 and a10soc adrv9001
+  // designs -- so it carries no create_clock and may not be driven at all. A
+  // build that clocked this module from it placed and routed cleanly and met
+  // timing, because Vivado timed nothing: every flop here came back as
+  // "clock pin ... is not reached by a timing clock" (TIMING-17) with slack
+  // "inf" and path group "(none)". A clean timing report is not evidence that
+  // a clock exists.
+  //
+  // The period is a cycle count, not a time, so nothing here hard-codes a
+  // frequency; the host computes cycles = microseconds * 100.
+  // ---------------------------------------------------------------------
+  // Compiled in only for the dpd-plfh variant (make VARIANT=dpd-plfh, which
+  // defines BYTEPIPE_HOP_GEN). With it undefined the `else` branch below is a
+  // plain wire alias of the stock gpio slices, so basic and dpd builds carry
+  // no hop logic at all -- not merely a disarmed copy of it.
+`ifdef BYTEPIPE_HOP_GEN
+  wire          sys_cpu_clk;
+  wire          hop_sel  = gpio_o[52];
+  wire          hop_arm  = gpio_o[53];
+  wire [23:0]   hop_half = gpio_o[87:64];
+  wire          hop_pl;
+
+  bytepipe_hop_gen #(.CNT_W(24)) i_hop_gen (
+    .clk         (sys_cpu_clk),
+    .arm         (hop_arm),
+    .half_period (hop_half),
+    .hop         (hop_pl));
+
+  // dgpio_2 is EMIO line 34, i.e. bit 34 of the [44:32] slice below.
+  wire [44:32]  dgpio_dio_i = {gpio_o[44:35], (hop_sel ? hop_pl : gpio_o[34]),
+                               gpio_o[33:32]};
+  wire [44:32]  dgpio_dio_t = {gpio_t[44:35], (hop_sel ? 1'b0   : gpio_t[34]),
+                               gpio_t[33:32]};
+`else
+  wire [44:32]  dgpio_dio_i = gpio_o[44:32];
+  wire [44:32]  dgpio_dio_t = gpio_t[44:32];
+`endif
+
   ad_iobuf #(.DATA_WIDTH(14)) i_iobuf (
-    .dio_t ({gpio_t[46:46],gpio_t[44:32]}),
-    .dio_i ({gpio_o[46:46],gpio_o[44:32]}),
+    .dio_t ({gpio_t[46:46],dgpio_dio_t}),
+    .dio_i ({gpio_o[46:46],dgpio_dio_i}),
     .dio_o ({gpio_i[46:46],gpio_i[44:32]}),
     .dio_p ({reset_trx,    // 46
              gp_int,       // 44
@@ -222,6 +283,9 @@ module system_top (
     .spi1_csn (),
     .spi1_miso (1'b0),
     .spi1_mosi ()
+`ifdef BYTEPIPE_HOP_GEN
+    , .sys_cpu_clk_out (sys_cpu_clk)
+`endif
   );
 endmodule
 

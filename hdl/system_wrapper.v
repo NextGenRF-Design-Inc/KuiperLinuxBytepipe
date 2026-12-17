@@ -44,6 +44,9 @@ module system_wrapper
     spi1_miso,
     spi1_mosi,
     spi1_sclk,
+`ifdef BYTEPIPE_HOP_GEN
+    sys_cpu_clk_out,
+`endif
     tdd_sync,
     tdd_sync_cntr,
     tx1_dclk_in_n,
@@ -103,6 +106,9 @@ module system_wrapper
   input spi1_miso;
   output spi1_mosi;
   output spi1_sclk;
+`ifdef BYTEPIPE_HOP_GEN
+  output sys_cpu_clk_out;
+`endif
   input tdd_sync;
   output tdd_sync_cntr;
   input tx1_dclk_in_n;
@@ -164,6 +170,9 @@ module system_wrapper
   wire spi1_miso;
   wire spi1_mosi;
   wire spi1_sclk;
+`ifdef BYTEPIPE_HOP_GEN
+  wire sys_cpu_clk_out;
+`endif
   wire tdd_sync;
   wire tdd_sync_cntr;
   wire tx1_dclk_in_n;
@@ -225,6 +234,9 @@ module system_wrapper
         .spi1_miso(spi1_miso),
         .spi1_mosi(spi1_mosi),
         .spi1_sclk(spi1_sclk),
+`ifdef BYTEPIPE_HOP_GEN
+        .sys_cpu_clk_out(sys_cpu_clk_out),
+`endif
         .tdd_sync(tdd_sync),
         .tdd_sync_cntr(tdd_sync_cntr),
         .tx1_dclk_in_n(tx1_dclk_in_n),
