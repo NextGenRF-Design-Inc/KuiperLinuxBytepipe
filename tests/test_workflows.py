@@ -30,6 +30,7 @@ class Workflows(unittest.TestCase):
                      'zynqmp_fsbl_3cg.elf', 'zynqmp_fsbl_3eg.elf',
                      'basic/system.dtb', 'basic/system_boost.dtb',
                      'basic/BOOT_3CG.BIN', 'basic/3CG/system_top.xsa',
+                     'basic/BOOT_3EG.BIN', 'basic/3EG/system_top.xsa',
                      'basic/legacy-0x84a0a000/BOOT_3CG.BIN',
                      'basic/legacy-0x84a0a000/BOOT_3EG.BIN',
                      'basic/legacy-0x84a0a000/system.dtb',
@@ -66,8 +67,9 @@ class Workflows(unittest.TestCase):
 
     def test_prebuilt_pipeline_both_models(self):
         self.run_script('setup-workspace.sh')
-        # 3CG on the current HDL, 3EG only from the legacy generation.
+        # Both parts on the current HDL, plus the legacy generation.
         for variant, folder, model in [('basic', 'basic', '3CG'),
+                                       ('basic', 'basic', '3EG'),
                                        ('legacy', 'basic/legacy-0x84a0a000', '3EG')]:
             args = [] if variant == 'basic' else ['--variant', variant]
             self.run_script('install-kernel.sh', 'prebuilt')
@@ -114,9 +116,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual((self.boot / 'system.dtb').read_text(),
                          'basic/system_boost.dtb')
 
-        # There is no 3EG on the current HDL, and dpd keeps no XSA.
-        self.run_script('use-prebuilt-boot-bin.sh', '3EG', ok=False)
-        self.run_script('use-prebuilt-xsa.sh', '3EG', ok=False)
+        # dpd and dpd_pl_fh are 3CG only, and dpd keeps no XSA.
         self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3EG', ok=False)
         self.run_script('use-prebuilt-xsa.sh', '--variant', 'dpd', '3CG', ok=False)
         self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'nope', '3CG', ok=False)

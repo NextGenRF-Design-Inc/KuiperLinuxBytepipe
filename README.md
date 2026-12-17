@@ -6,7 +6,7 @@ Use Linux for SD-card preparation and software builds. HDL builds also support W
 
 > **Prebuilt scripts:** `use-prebuilt-*.sh` scripts copy ready-made files from `prebuilt/`: BOOT.BIN and the device tree go to the SD card’s BOOT partition; XSA and U-Boot go to `workspace/` for BOOT.BIN assembly. They select the requested model where applicable and overwrite the destination file. No compilation is required.
 >
-> **Variants:** `prebuilt/` holds three bitstream variants — `basic`, `dpd` and `dpd_pl_fh` — and the scripts take `--variant` to choose one. The default is `basic`. **The BOOT.BIN and the device tree must come from the same variant**; they encode different PL addresses and crossing them breaks the transmit path silently. The previous ADI HDL generation is kept as `--variant legacy`, and is **the only one with a 3EG image**. See [`prebuilt/README.md`](prebuilt/README.md).
+> **Variants:** `prebuilt/` holds three bitstream variants — `basic`, `dpd` and `dpd_pl_fh` — and the scripts take `--variant` to choose one. The default is `basic`. **The BOOT.BIN and the device tree must come from the same variant**; they encode different PL addresses and crossing them breaks the transmit path silently. The previous ADI HDL generation is kept as `--variant legacy`. See [`prebuilt/README.md`](prebuilt/README.md).
 
 ## Setup
 

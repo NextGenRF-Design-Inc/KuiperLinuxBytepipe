@@ -167,7 +167,7 @@ prebuilt/dpd/          DPD bitstream          TX1 DDS at 0x84a04000
 prebuilt/dpd_pl_fh/    DPD + hop generator    TX1 DDS at 0x84a04000
 prebuilt/<root>        kernels, U-Boot, boot.scr, FSBLs -- variant agnostic
 
-prebuilt/basic/legacy-0x84a0a000/   the previous generation, 3EG included
+prebuilt/basic/legacy-0x84a0a000/   the previous generation
 ```
 
 The `use-prebuilt-*` scripts take `--variant`, defaulting to `basic`.
@@ -179,8 +179,8 @@ from any of them — including one you build here.
 
 The exception is `prebuilt/basic/legacy-0x84a0a000/`, which holds the previous
 generation with TX1 at `0x84a0a000`. A device tree from there does **not** fit
-a bitstream built from this tree, and vice versa. That folder is also the only
-place with a 3EG image.
+a bitstream built from this tree, and vice versa. Both parts are built from this tree
+now: `BOOT_3CG.BIN` and `BOOT_3EG.BIN` are both in `basic/`.
 
 The practical consequence, and the reason the folders exist at all: a tree from
 the wrong folder makes `cf_axi_dds` bind an address the fabric does not

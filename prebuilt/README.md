@@ -44,9 +44,8 @@ retroactively make them wrong; it makes them *a matched set for a different
 bitstream*. The whole set moved together, including the 3EG pair, so nothing in
 there can be mispaired with anything outside it.
 
-**There is currently no 3EG image on the current HDL** — only
-`basic/legacy-0x84a0a000/BOOT_3EG.BIN`, which has never been run on a board
-because no XCZU3EG board has been available.
+`basic/legacy-0x84a0a000/BOOT_3EG.BIN` has still never been run on a board. The
+**current-HDL** 3EG pair in `basic/` has — see the test status below.
 
 ## What is in each folder
 
@@ -55,7 +54,8 @@ because no XCZU3EG board has been available.
 | File | Notes |
 |---|---|
 | `BOOT_3CG.BIN` | built from `3CG/system_top.xsa` |
-| `3CG/system_top.xsa` | the `basic` variant from current source |
+| `BOOT_3EG.BIN` | built from `3EG/system_top.xsa` |
+| `3CG/system_top.xsa`, `3EG/system_top.xsa` | the `basic` variant from current source |
 | `system.dtb` | stock tree, no DPD |
 | `system_boost.dtb` | adds `adi,dac-full-scale-boost` |
 | `system_boost_fh0/1/2.dtb` | as above with `adi,fh-mode` 0, 1 and 2 |
@@ -91,6 +91,8 @@ working board. FSBLs are per part, not per variant.
 | File | Tested | Evidence |
 |---|---|---|
 | `basic/BOOT_3CG.BIN` | **yes** | 2026-12-17: booted, every PL core bound at the expected address, 16 384 I/Q pairs captured off RX1 with live content, LO set and read back at 2.4, 2.45 and 3.5 GHz |
+| `basic/BOOT_3EG.BIN` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound at the expected addresses, eight IIO devices, four channels at 61.44 MSPS / 40 MHz, both receivers streaming live samples |
+| `basic/3EG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it |
 | `basic/3CG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it; its bitstream md5 agrees with the `impl_1` output and with the copy bootgen embedded |
 | `basic/system_boost.dtb` | **yes** | byte-identical to the tree running on the bench board when TX1 bound at `0x84A04000` |
 | `basic/system.dtb` | **no** | the same 4-byte TX1 patch as `system_boost.dtb`, verified by `dtc` diff but not booted |

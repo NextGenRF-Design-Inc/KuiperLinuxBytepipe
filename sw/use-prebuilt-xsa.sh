@@ -27,9 +27,6 @@ model_required "$1"
 if [[ $VARIANT == dpd_pl_fh && $MODEL != 3CG ]]; then
     fail "Variant dpd_pl_fh has no $MODEL XSA; only 3CG."
 fi
-if [[ $VARIANT == basic && $MODEL == 3EG ]]; then
-    fail 'There is no 3EG XSA on the current HDL yet. Use --variant legacy.'
-fi
 [[ $VARIANT == legacy ]] && VARIANT=basic/legacy-0x84a0a000
 workspace
 copy_file "$MY_APP_DIR/prebuilt/$VARIANT/$MODEL/system_top.xsa" "$WORKSPACE/system_top.xsa"

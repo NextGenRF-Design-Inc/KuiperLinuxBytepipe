@@ -5,8 +5,8 @@ if [[ ${1:-} == --help ]]; then
 Usage: bash sw/use-prebuilt-boot-bin.sh [--variant basic|dpd|dpd_pl_fh|legacy] 3CG|3EG [BOOT_PATH]
 
   --variant  which prebuilt bitstream to install. Default: basic.
-             `legacy` is the previous ADI HDL generation (TX1 at 0x84a0a000)
-             and is the only one with a 3EG image.
+             `legacy` is the previous ADI HDL generation (TX1 at 0x84a0a000).
+             `basic` has both parts; dpd and dpd_pl_fh are 3CG only.
 
 The variant decides the PL address map, and the device tree you install must
 match it -- see prebuilt/README.md.
@@ -35,9 +35,6 @@ case $VARIANT in
     dpd)       SRC="prebuilt/dpd/BOOT_3CG_dpd.BIN" ;;
     dpd_pl_fh) SRC="prebuilt/dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN" ;;
 esac
-if [[ $VARIANT == basic && $MODEL == 3EG ]]; then
-    fail 'There is no 3EG image on the current HDL yet. Use --variant legacy for the previous generation, and install a device tree from the same folder.'
-fi
 if [[ $VARIANT == dpd || $VARIANT == dpd_pl_fh ]] && [[ $MODEL != 3CG ]]; then
     fail "Variant '$VARIANT' has no $MODEL image; only 3CG."
 fi
