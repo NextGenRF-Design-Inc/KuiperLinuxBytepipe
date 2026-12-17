@@ -1,0 +1,4 @@
+
+# A kernel built without patch 0010. Kept on disk so its hash can be
+# recognised on a card, deliberately never tracked. See prebuilt/README.md.
+prebuilt/Image_dpd.WRONG-no-0010

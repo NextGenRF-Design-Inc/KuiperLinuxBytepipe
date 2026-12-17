@@ -5,6 +5,8 @@ Prepare a Kuiper Linux SD card for Bytepipe 3CG or 3EG, using prebuilt files or 
 Use Linux for SD-card preparation and software builds. HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
 
 > **Prebuilt scripts:** `use-prebuilt-*.sh` scripts copy ready-made files from `prebuilt/`: BOOT.BIN and the device tree go to the SD card’s BOOT partition; XSA and U-Boot go to `workspace/` for BOOT.BIN assembly. They select the requested model where applicable and overwrite the destination file. No compilation is required.
+>
+> **Variants:** `prebuilt/` holds three bitstream variants — `basic`, `dpd` and `dpd_pl_fh` — and the scripts take `--variant` to choose one. The default is `basic`, so commands without it behave as before. **The BOOT.BIN and the device tree must come from the same variant**; they encode different PL addresses and crossing them breaks the transmit path silently. See [`prebuilt/README.md`](prebuilt/README.md).
 
 ## Setup
 
@@ -62,6 +64,14 @@ Choose prebuilt or compiled files for each component. Each script performs its c
 bash sw/use-prebuilt-boot-bin.sh 3CG "$BOOT_PATH"
 ```
 
+For a variant other than `basic` (3CG only):
+
+```bash
+bash sw/use-prebuilt-boot-bin.sh --variant dpd_pl_fh 3CG "$BOOT_PATH"
+```
+
+Install the matching device tree from the same variant folder, below.
+
 ### Prebuilt device tree
 
 [Script](sw/use-prebuilt-dtb.sh)
@@ -69,6 +79,17 @@ bash sw/use-prebuilt-boot-bin.sh 3CG "$BOOT_PATH"
 ```bash
 bash sw/use-prebuilt-dtb.sh "$BOOT_PATH"
 ```
+
+Match the variant you installed BOOT.BIN from, and use `--file` to pick a
+specific tree inside that folder — for example DPD on the `basic` bitstream:
+
+```bash
+bash sw/use-prebuilt-dtb.sh --variant dpd_pl_fh "$BOOT_PATH"
+bash sw/use-prebuilt-dtb.sh --file system_boost.dtb "$BOOT_PATH"
+```
+
+After booting, `dmesg | grep cf_axi_dds` prints the address it bound to. That is
+the cheapest check that the bitstream and the tree agree.
 
 ## Build from source
 
@@ -91,6 +112,7 @@ Prepare both inputs first:
 | Build input | Prebuilt | Compile |
 |---|---|---|
 | `system_top.xsa` | `bash sw/use-prebuilt-xsa.sh 3CG` | `bash sw/compile-xsa.sh 3CG` |
+| `system_top.xsa` (a variant) | `bash sw/use-prebuilt-xsa.sh --variant dpd_pl_fh 3CG` | `make -C hdl VARIANT=dpd-plfh` |
 | `u-boot.elf` | `bash sw/use-prebuilt-uboot.sh` | `bash sw/compile-uboot.sh` |
 
 Then build and install BOOT.BIN:

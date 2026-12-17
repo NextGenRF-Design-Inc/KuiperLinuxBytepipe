@@ -26,12 +26,17 @@ class Workflows(unittest.TestCase):
         self.boot.mkdir()
         self.prebuilt = self.repo / 'prebuilt'
         self.prebuilt.mkdir()
-        for name in ['Image', 'system.dtb', 'boot.scr', 'u-boot.elf',
-                     'BOOT_3CG.BIN', 'BOOT_3EG.BIN',
+        for name in ['Image', 'Image_dpd', 'boot.scr', 'u-boot.elf',
                      'zynqmp_fsbl_3cg.elf', 'zynqmp_fsbl_3eg.elf',
-                     '3CG/system_top.xsa', '3EG/system_top.xsa']:
+                     'basic/system.dtb', 'basic/system_boost.dtb',
+                     'basic/BOOT_3CG.BIN', 'basic/BOOT_3EG.BIN',
+                     'basic/3CG/system_top.xsa', 'basic/3EG/system_top.xsa',
+                     'dpd/BOOT_3CG_dpd.BIN', 'dpd/system_dpd.dtb',
+                     'dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN',
+                     'dpd_pl_fh/system_dpd_pl_fh.dtb',
+                     'dpd_pl_fh/3CG/system_top.xsa']:
             path = self.prebuilt / name
-            path.parent.mkdir(exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
         self.bin = self.base / 'bin'
         self.bin.mkdir()
@@ -65,15 +70,47 @@ class Workflows(unittest.TestCase):
             self.run_script('use-prebuilt-uboot.sh')
             self.run_script('finalize-sd.sh')
             self.assertEqual((self.boot / 'Image').read_text(), 'Image')
-            self.assertEqual((self.boot / 'BOOT.BIN').read_text(), f'BOOT_{model}.BIN')
-            self.assertEqual((self.boot / 'system.dtb').read_text(), 'system.dtb')
+            self.assertEqual((self.boot / 'BOOT.BIN').read_text(), f'basic/BOOT_{model}.BIN')
+            self.assertEqual((self.boot / 'system.dtb').read_text(), 'basic/system.dtb')
             self.assertEqual((self.boot / 'boot.scr').read_text(), 'boot.scr')
             self.assertEqual((self.repo / 'workspace/system_top.xsa').read_text(),
-                             f'{model}/system_top.xsa')
+                             f'basic/{model}/system_top.xsa')
         (self.boot / 'zynqmp-common').mkdir()
         (self.boot / 'zynqmp-common/Image').write_text('stock')
         self.run_script('install-kernel.sh', 'stock', str(self.boot))
         self.assertEqual((self.boot / 'Image').read_text(), 'stock')
+
+    def test_variant_selection(self):
+        """--variant picks the matching folder, and refuses impossible pairs.
+
+        The folders exist because a device tree from one bitstream's folder on
+        another bitstream binds an address the fabric does not implement, so
+        these paths are a safety property, not a convenience.
+        """
+        self.run_script('setup-workspace.sh')
+        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3CG')
+        self.assertEqual((self.boot / 'BOOT.BIN').read_text(),
+                         'dpd/BOOT_3CG_dpd.BIN')
+        self.run_script('use-prebuilt-dtb.sh', '--variant', 'dpd')
+        self.assertEqual((self.boot / 'system.dtb').read_text(),
+                         'dpd/system_dpd.dtb')
+
+        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd_pl_fh', '3CG')
+        self.assertEqual((self.boot / 'BOOT.BIN').read_text(),
+                         'dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN')
+        self.run_script('use-prebuilt-xsa.sh', '--variant', 'dpd_pl_fh', '3CG')
+        self.assertEqual((self.repo / 'workspace/system_top.xsa').read_text(),
+                         'dpd_pl_fh/3CG/system_top.xsa')
+
+        # DPD on the basic bitstream: a boost tree from the basic folder.
+        self.run_script('use-prebuilt-dtb.sh', '--file', 'system_boost.dtb')
+        self.assertEqual((self.boot / 'system.dtb').read_text(),
+                         'basic/system_boost.dtb')
+
+        # Only basic has a 3EG image, and dpd keeps no XSA.
+        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3EG', ok=False)
+        self.run_script('use-prebuilt-xsa.sh', '--variant', 'dpd', '3CG', ok=False)
+        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'nope', '3CG', ok=False)
 
     def test_flash_mode_forwards_arguments_without_running_disk_tools(self):
         self.mock('python3', "printf '%s\\n' \"$@\"")
