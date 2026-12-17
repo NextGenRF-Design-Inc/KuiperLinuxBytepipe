@@ -29,8 +29,12 @@ class Workflows(unittest.TestCase):
         for name in ['Image', 'Image_dpd', 'boot.scr', 'u-boot.elf',
                      'zynqmp_fsbl_3cg.elf', 'zynqmp_fsbl_3eg.elf',
                      'basic/system.dtb', 'basic/system_boost.dtb',
-                     'basic/BOOT_3CG.BIN', 'basic/BOOT_3EG.BIN',
-                     'basic/3CG/system_top.xsa', 'basic/3EG/system_top.xsa',
+                     'basic/BOOT_3CG.BIN', 'basic/3CG/system_top.xsa',
+                     'basic/legacy-0x84a0a000/BOOT_3CG.BIN',
+                     'basic/legacy-0x84a0a000/BOOT_3EG.BIN',
+                     'basic/legacy-0x84a0a000/system.dtb',
+                     'basic/legacy-0x84a0a000/3CG/system_top.xsa',
+                     'basic/legacy-0x84a0a000/3EG/system_top.xsa',
                      'dpd/BOOT_3CG_dpd.BIN', 'dpd/system_dpd.dtb',
                      'dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN',
                      'dpd_pl_fh/system_dpd_pl_fh.dtb',
@@ -62,19 +66,22 @@ class Workflows(unittest.TestCase):
 
     def test_prebuilt_pipeline_both_models(self):
         self.run_script('setup-workspace.sh')
-        for model in ['3CG', '3EG']:
+        # 3CG on the current HDL, 3EG only from the legacy generation.
+        for variant, folder, model in [('basic', 'basic', '3CG'),
+                                       ('legacy', 'basic/legacy-0x84a0a000', '3EG')]:
+            args = [] if variant == 'basic' else ['--variant', variant]
             self.run_script('install-kernel.sh', 'prebuilt')
-            self.run_script('use-prebuilt-boot-bin.sh', model)
-            self.run_script('use-prebuilt-dtb.sh')
-            self.run_script('use-prebuilt-xsa.sh', model)
+            self.run_script('use-prebuilt-boot-bin.sh', *args, model)
+            self.run_script('use-prebuilt-dtb.sh', *args)
+            self.run_script('use-prebuilt-xsa.sh', *args, model)
             self.run_script('use-prebuilt-uboot.sh')
             self.run_script('finalize-sd.sh')
             self.assertEqual((self.boot / 'Image').read_text(), 'Image')
-            self.assertEqual((self.boot / 'BOOT.BIN').read_text(), f'basic/BOOT_{model}.BIN')
-            self.assertEqual((self.boot / 'system.dtb').read_text(), 'basic/system.dtb')
+            self.assertEqual((self.boot / 'BOOT.BIN').read_text(), f'{folder}/BOOT_{model}.BIN')
+            self.assertEqual((self.boot / 'system.dtb').read_text(), f'{folder}/system.dtb')
             self.assertEqual((self.boot / 'boot.scr').read_text(), 'boot.scr')
             self.assertEqual((self.repo / 'workspace/system_top.xsa').read_text(),
-                             f'basic/{model}/system_top.xsa')
+                             f'{folder}/{model}/system_top.xsa')
         (self.boot / 'zynqmp-common').mkdir()
         (self.boot / 'zynqmp-common/Image').write_text('stock')
         self.run_script('install-kernel.sh', 'stock', str(self.boot))
@@ -107,7 +114,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual((self.boot / 'system.dtb').read_text(),
                          'basic/system_boost.dtb')
 
-        # Only basic has a 3EG image, and dpd keeps no XSA.
+        # There is no 3EG on the current HDL, and dpd keeps no XSA.
+        self.run_script('use-prebuilt-boot-bin.sh', '3EG', ok=False)
+        self.run_script('use-prebuilt-xsa.sh', '3EG', ok=False)
         self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3EG', ok=False)
         self.run_script('use-prebuilt-xsa.sh', '--variant', 'dpd', '3CG', ok=False)
         self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'nope', '3CG', ok=False)

@@ -2,7 +2,7 @@
 set -euo pipefail
 if [[ ${1:-} == --help ]]; then
     cat <<'USAGE'
-Usage: bash sw/use-prebuilt-dtb.sh [--variant basic|dpd|dpd_pl_fh] [--file NAME] [BOOT_PATH]
+Usage: bash sw/use-prebuilt-dtb.sh [--variant basic|dpd|dpd_pl_fh|legacy] [--file NAME] [BOOT_PATH]
 
   --variant  which bitstream this tree is for. Default: basic.
   --file     a specific tree inside that variant's folder, e.g.
@@ -25,14 +25,15 @@ while [[ ${1:-} == --* ]]; do
     esac
 done
 case $VARIANT in
-    basic|dpd|dpd_pl_fh) ;;
-    *) fail "Unknown variant '$VARIANT'. Expected basic, dpd or dpd_pl_fh." ;;
+    basic|dpd|dpd_pl_fh|legacy) ;;
+    *) fail "Unknown variant '$VARIANT'. Expected basic, dpd, dpd_pl_fh or legacy." ;;
 esac
+[[ $VARIANT == legacy ]] && VARIANT=basic/legacy-0x84a0a000
 if [[ -z $FILE ]]; then
     case $VARIANT in
-        basic)     FILE=system.dtb ;;
         dpd)       FILE=system_dpd.dtb ;;
         dpd_pl_fh) FILE=system_dpd_pl_fh.dtb ;;
+        *)         FILE=system.dtb ;;
     esac
 fi
 
