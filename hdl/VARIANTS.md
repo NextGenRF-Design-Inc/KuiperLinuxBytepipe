@@ -156,3 +156,31 @@ make -f ../../hdl/Makefile all DEV=xczu3cg-sbva484-1-e mode=lvds VARIANT=dpd-plf
   `` `ifdef BYTEPIPE_HOP_GEN ``. With it undefined, the `dgpio` wires are a
   plain alias of the stock `gpio_o[44:32]` / `gpio_t[44:32]` slices — so
   `basic` carries **no hop logic at all**, not a disarmed copy of it.
+
+## Where the prebuilt artifacts live
+
+`prebuilt/` is laid out to match these variants:
+
+```
+prebuilt/basic/        stock bitstream         TX1 DDS at 0x84a0a000
+prebuilt/dpd/          DPD bitstream           TX1 DDS at 0x84a04000
+prebuilt/dpd_pl_fh/    DPD + hop generator     TX1 DDS at 0x84a04000
+prebuilt/<root>        kernels, U-Boot, boot.scr, FSBLs -- variant agnostic
+```
+
+The `use-prebuilt-*` scripts take `--variant`, defaulting to `basic`.
+
+**Those folders are keyed by the PL address map, which is not the same thing as
+the variant names above.** `prebuilt/basic/` holds an *older* ADI HDL
+generation than a `basic` build from current source: the TX1 DDS core sits at
+`0x84a0a000` there and at `0x84a04000` in anything built from this tree. So a
+device tree from `prebuilt/basic/` does **not** fit a freshly built `basic`
+bitstream, even though both are called basic.
+
+The practical consequence, and the reason the folders exist at all: a tree from
+the wrong folder makes `cf_axi_dds` bind an address the fabric does not
+implement, and `BOOT.BIN` has no fallback image. `dmesg | grep cf_axi_dds`
+prints the address it bound to and is the cheapest check after any change.
+
+`prebuilt/README.md` carries the pairing matrix and records, per file, which
+artifacts have actually been run on a board and which have only been built.
