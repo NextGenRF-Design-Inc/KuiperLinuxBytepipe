@@ -162,20 +162,25 @@ make -f ../../hdl/Makefile all DEV=xczu3cg-sbva484-1-e mode=lvds VARIANT=dpd-plf
 `prebuilt/` is laid out to match these variants:
 
 ```
-prebuilt/basic/        stock bitstream         TX1 DDS at 0x84a0a000
-prebuilt/dpd/          DPD bitstream           TX1 DDS at 0x84a04000
-prebuilt/dpd_pl_fh/    DPD + hop generator     TX1 DDS at 0x84a04000
+prebuilt/basic/        no DPD, no hopping      TX1 DDS at 0x84a04000
+prebuilt/dpd/          DPD bitstream          TX1 DDS at 0x84a04000
+prebuilt/dpd_pl_fh/    DPD + hop generator    TX1 DDS at 0x84a04000
 prebuilt/<root>        kernels, U-Boot, boot.scr, FSBLs -- variant agnostic
+
+prebuilt/basic/legacy-0x84a0a000/   the previous generation, 3EG included
 ```
 
 The `use-prebuilt-*` scripts take `--variant`, defaulting to `basic`.
 
-**Those folders are keyed by the PL address map, which is not the same thing as
-the variant names above.** `prebuilt/basic/` holds an *older* ADI HDL
-generation than a `basic` build from current source: the TX1 DDS core sits at
-`0x84a0a000` there and at `0x84a04000` in anything built from this tree. So a
-device tree from `prebuilt/basic/` does **not** fit a freshly built `basic`
-bitstream, even though both are called basic.
+**Those folders are keyed by the PL address map.** Everything in the three
+variant folders is built from the ADI HDL generation in this tree, with the TX1
+DDS core at `0x84a04000`, so a device tree from any of them fits a bitstream
+from any of them — including one you build here.
+
+The exception is `prebuilt/basic/legacy-0x84a0a000/`, which holds the previous
+generation with TX1 at `0x84a0a000`. A device tree from there does **not** fit
+a bitstream built from this tree, and vice versa. That folder is also the only
+place with a 3EG image.
 
 The practical consequence, and the reason the folders exist at all: a tree from
 the wrong folder makes `cf_axi_dds` bind an address the fabric does not
