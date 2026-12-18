@@ -36,7 +36,8 @@ class Workflows(unittest.TestCase):
                      'basic/legacy-0x84a0a000/system.dtb',
                      'basic/legacy-0x84a0a000/3CG/system_top.xsa',
                      'basic/legacy-0x84a0a000/3EG/system_top.xsa',
-                     'dpd/BOOT_3CG_dpd.BIN', 'dpd/system_dpd.dtb',
+                     'dpd/BOOT_3CG_dpd.BIN', 'dpd/BOOT_3EG_dpd.BIN',
+                     'dpd/system_dpd.dtb',
                      'dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN',
                      'dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN',
                      'dpd_pl_fh/3EG/system_top.xsa',
@@ -126,8 +127,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual((self.repo / 'workspace/system_top.xsa').read_text(),
                          'dpd_pl_fh/3EG/system_top.xsa')
 
-        # dpd remains 3CG only, and dpd keeps no XSA.
-        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3EG', ok=False)
+        # dpd now has a 3EG image too -- a byte-identical copy of basic's.
+        self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'dpd', '3EG')
+        self.assertEqual((self.boot / 'BOOT.BIN').read_text(),
+                         'dpd/BOOT_3EG_dpd.BIN')
+
+        # dpd still keeps no XSA.
         self.run_script('use-prebuilt-xsa.sh', '--variant', 'dpd', '3CG', ok=False)
         self.run_script('use-prebuilt-boot-bin.sh', '--variant', 'nope', '3CG', ok=False)
 
