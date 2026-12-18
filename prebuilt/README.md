@@ -109,7 +109,7 @@ working board. FSBLs are per part, not per variant.
 | `basic/system_boost.dtb` | **yes** | byte-identical to the tree running on the bench board when TX1 bound at `0x84A04000` |
 | `basic/system.dtb` | **no** | the same 4-byte TX1 patch as `system_boost.dtb`, verified by `dtc` diff but not booted |
 | `basic/system_boost_fh0/1/2.dtb` | **no** | as above; they differ from `system_boost.dtb` only in `adi,fh-mode` |
-| `dpd/BOOT_3EG_dpd.BIN` | **yes** | byte-identical to `basic/BOOT_3EG.BIN`, which was booted on an XCZU3EG board 2026-12-17 — the same bytes, so the same evidence |
+| `dpd/BOOT_3EG_dpd.BIN` | **bitstream yes, DPD no** | these exact bytes were booted on an XCZU3EG board 2026-12-17 **as `basic/BOOT_3EG.BIN`** — all five PL cores bound, four channels at 61.44 MSPS, both receivers streaming. That run used an LTE profile and made **no DPD check**. This bitstream has never been run with `system_dpd.dtb` and `Image_dpd`, so the DPD *configuration* on 3EG is untested with it. The DPD checks on the 3EG board used `BOOT_3CG_dpd.BIN`, a different bitstream |
 | `dpd/BOOT_3CG_dpd.BIN`, `dpd/system_dpd.dtb` | **claimed** | `README_dpd.md` records this pair as byte-identical to the 2026-12-03 image used in the kernel-0010 work that reached about −42 dBc. Not re-verified |
 | `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, and the hop generator measured 167 / 83 / 41 ms at the three half-periods |
 | `dpd_pl_fh/*` (3CG) | **yes** | 2026-12-17: booted, all cores bound at `0x84A04000`, and the hop generator measured at three half-periods an octave apart, all matching 100 MHz |
