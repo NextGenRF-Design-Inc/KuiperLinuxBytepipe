@@ -109,7 +109,7 @@ working board. FSBLs are per part, not per variant.
 | `basic/system_boost.dtb` | **yes** | byte-identical to the tree running on the bench board when TX1 bound at `0x84A04000` |
 | `basic/system.dtb` | **no** | the same 4-byte TX1 patch as `system_boost.dtb`, verified by `dtc` diff but not booted |
 | `basic/system_boost_fh0/1/2.dtb` | **no** | as above; they differ from `system_boost.dtb` only in `adi,fh-mode` |
-| `dpd/BOOT_3EG_dpd.BIN` | **yes** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and `Image_dpd`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
+| `dpd/BOOT_3EG_dpd.BIN` | **configuration only — no RF** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and `Image_dpd`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
 | `dpd/BOOT_3CG_dpd.BIN`, `dpd/system_dpd.dtb` | **claimed** | `README_dpd.md` records this pair as byte-identical to the 2026-12-03 image used in the kernel-0010 work that reached about −42 dBc. Not re-verified |
 | `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, and the hop generator measured 167 / 83 / 41 ms at the three half-periods |
 | `dpd_pl_fh/*` (3CG) | **yes** | 2026-12-17: booted, all cores bound at `0x84A04000`, and the hop generator measured at three half-periods an octave apart, all matching 100 MHz |
@@ -118,6 +118,23 @@ working board. FSBLs are per part, not per variant.
 | `u-boot.elf`, `boot.scr`, FSBLs | **yes** | every boot on this bench uses them |
 | `basic/legacy-0x84a0a000/BOOT_3CG.BIN` and its trees | **yes, extensively** | the bitstream this project's DPD and ACPR results were measured on |
 | `basic/legacy-0x84a0a000/BOOT_3EG.BIN`, `3EG/system_top.xsa` | **no** | no XCZU3EG board has been available |
+
+### What "tested" means for the dpd rows, and what it does not
+
+**No DPD performance has been measured on any of these artifacts.** The dpd rows
+record that the configuration comes up: cores bound at the right address, the
+`BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live in
+the device tree, and `tx1_dpd_init_config` reading `enable: 1`. Every one of
+those is a register or device-tree read with **the transmitter `primed` at
+−40 dB and nothing radiating**.
+
+What that does *not* establish: ACPR, any before/after comparison, LUT
+convergence, or whether the predistorter improves anything. The project's
+performance figures — about −42 dBc, and 10.75 dB ACPR — are from 2026-12-03 and
+earlier, on different artifacts, and nothing since has touched them.
+
+**DPD being armed is not DPD working.** Treat these rows as "it boots into the
+DPD configuration", which is what they say and all they say.
 
 ### A note on how the I/Q test was judged
 
