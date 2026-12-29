@@ -2,7 +2,7 @@
 
 Prepare a Kuiper Linux SD card for Bytepipe 3CG or 3EG, using prebuilt files or building components from source.
 
-Use Linux for SD-card preparation and software builds. HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
+Use Linux for software builds. SD-card preparation works on Linux with the scripts below, or on Windows with an imaging tool (see [Prepare the SD card on Windows](#prepare-the-sd-card-on-windows)). HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
 
 > **Prebuilt scripts:** `use-prebuilt-*.sh` scripts copy ready-made files from `prebuilt/`: BOOT.BIN and the device tree go to the SD card’s BOOT partition; XSA and U-Boot go to `workspace/` for BOOT.BIN assembly. They select the requested model where applicable and overwrite the destination file. No compilation is required.
 >
@@ -46,6 +46,32 @@ bash sw/install-kernel.sh prebuilt "$BOOT_PATH"
 ```
 
 Use `stock` instead of `prebuilt` to select Kuiper’s stock kernel.
+
+### Prepare the SD card on Windows
+
+The flashing scripts are Linux only. On Windows, write the image with an imaging tool and copy the kernel by hand. Only the FAT32 **BOOT** partition is visible to Windows; that is the only partition these steps touch.
+
+1. Download [`image_2025-03-18-ADI-Kuiper-full.zip`](https://swdownloads.analog.com/cse/kuiper/image_2025-03-18-ADI-Kuiper-full.zip) and extract `2025-03-18-ADI-Kuiper-full.img`.
+
+2. Verify the extracted image. Its MD5 must be `873b4977617e40725025aa4958f3ca7e`:
+
+   ```powershell
+   Get-FileHash -Algorithm MD5 .\2025-03-18-ADI-Kuiper-full.img
+   ```
+
+3. Write the image to the whole SD card with [Balena Etcher](https://etcher.balena.io/), [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (*Use custom* image) or [Win32 Disk Imager](https://sourceforge.net/projects/win32diskimager/). **Pick the SD-card device, not a drive letter — all data on the card will be erased.**
+
+4. Reinsert the card. Windows mounts the BOOT partition as a drive letter (for example `E:`) and may offer to format the other partitions — **decline that.**
+
+5. Install the kernel by copying it to BOOT, replacing the image already there:
+
+   ```powershell
+   Copy-Item .\prebuilt\Image E:\Image -Force
+   ```
+
+   For Kuiper’s stock kernel, copy `E:\zynqmp-common\Image` to `E:\Image` instead.
+
+The remaining boot files are installed the same way: copy the chosen variant’s `BOOT.BIN`, `system.dtb` and `prebuilt\boot.scr` from `prebuilt/` to the root of the BOOT drive, keeping BOOT.BIN and the device tree from the same variant. See [`prebuilt/README.md`](prebuilt/README.md) for the file names. Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
 
 ## Install boot files
 
