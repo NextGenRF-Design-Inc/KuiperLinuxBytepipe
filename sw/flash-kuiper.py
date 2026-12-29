@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Linux download/flash implementation for install-kernel.sh (no third-party modules)."""
+"""Download/flash implementation for install-kernel.sh and install-kernel.ps1.
+
+No third-party modules. The download, checksum and extract half is shared by
+both platforms; the disk half is Linux-native here and lives in
+flash_kuiper_windows.py for Windows, because nothing about lsblk, findmnt,
+sudo, umount and dd survives the move.
+"""
 import argparse
 import hashlib
 import json
@@ -186,20 +192,37 @@ def flash(device, image, kernel, mount_dir, cache):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', choices=['prebuilt', 'stock'], required=True)
-    parser.add_argument('--device', required=True, help='Whole removable/USB disk, e.g. /dev/sdb')
+    parser.add_argument('--device', required=True,
+                        help='Whole removable disk: /dev/sdb on Linux, or the Get-Disk '
+                             'number (e.g. 2) on Windows')
     parser.add_argument('--cache-dir', type=Path, default=REPO / 'workspace/downloads')
     args = parser.parse_args()
-    if sys.platform != 'linux':
-        raise RuntimeError('Flashing is supported on Linux only.')
+    if sys.platform not in ('linux', 'win32'):
+        raise RuntimeError('Flashing is supported on Linux and Windows only.')
     if not sys.stdin.isatty():
         raise RuntimeError('Flashing requires an interactive terminal for erase confirmation.')
-    for cmd in ['curl', 'lsblk', 'findmnt', 'sudo', 'umount', 'dd', 'cmp', 'partprobe', 'udevadm', 'mount', 'cp', 'sync']:
+    required = (['curl', 'lsblk', 'findmnt', 'sudo', 'umount', 'dd', 'cmp', 'partprobe',
+                 'udevadm', 'mount', 'cp', 'sync'] if sys.platform == 'linux'
+                else ['curl', 'powershell'])
+    for cmd in required:
         if not shutil.which(cmd):
             raise RuntimeError(f'Required command not found: {cmd}')
     if args.kernel == 'prebuilt' and not (REPO / 'prebuilt/Image').is_file():
         raise RuntimeError('Prebuilt kernel is missing.')
     cache = args.cache_dir.resolve()
     cache.mkdir(parents=True, exist_ok=True)
+
+    if sys.platform == 'win32':
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import flash_kuiper_windows as windows
+        device = windows.parse_device(args.device)
+        # Reject invalid/system disks before starting a large download, then
+        # recheck before writing.
+        windows.preflight(device, cache, REPO)
+        image = download_image(cache)
+        windows.flash(device, image, args.kernel, REPO, cache)
+        return
+
     # Reject invalid/system disks before starting a large download, then recheck before writing.
     device = str(Path(args.device).resolve(strict=True))
     paths = [p for p in ['/', '/boot', '/home', '/usr', '/var', str(REPO), str(cache), str(Path.cwd())] if Path(p).exists()]

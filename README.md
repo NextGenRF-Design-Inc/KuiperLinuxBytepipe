@@ -2,7 +2,7 @@
 
 Prepare a Kuiper Linux SD card for Bytepipe 3CG or 3EG, using prebuilt files or building components from source.
 
-Use Linux for SD-card preparation and software builds. HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
+Linux and Windows are both supported. Every step below has a Windows equivalent — see [Windows](#windows) — except building U-Boot, the device tree and ARM Trusted Firmware, which need a Linux cross toolchain. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
 
 > **Prebuilt scripts:** `use-prebuilt-*.sh` scripts copy ready-made files from `prebuilt/`: BOOT.BIN and the device tree go to the SD card’s BOOT partition; XSA and U-Boot go to `workspace/` for BOOT.BIN assembly. They select the requested model where applicable and overwrite the destination file. No compilation is required.
 >
@@ -161,6 +161,137 @@ bash sw/finalize-sd.sh "$BOOT_PATH"
 ```
 
 Safely eject the card, boot Bytepipe from SD, and check the serial console at **115200 baud**. Run `iio_info` to inspect detected IIO devices.
+
+## Windows
+
+Every script in `sw/` has a Windows sibling: `.ps1` beside each `.sh`, taking the
+same arguments in PowerShell form. They do the same work, in the same order,
+with the same refusals. The BOOT partition is a drive letter such as `E:\`
+wherever the Linux instructions say `$BOOT_PATH`.
+
+[Prepare the SD card on Windows](#prepare-the-sd-card-on-windows) above covers
+the same ground by hand, with a GUI imager and `Copy-Item`. Use it when
+something here will not run — no Python, no administrator rights, a card this
+machine's reader cannot address. Otherwise prefer the scripts: they check the
+destination is really a FAT BOOT partition, and they install BOOT.BIN and the
+device tree from one variant, which the manual route leaves to you to get
+right.
+
+PowerShell blocks script files by default. Either run each one as
+`powershell -ExecutionPolicy Bypass -File sw\<script>.ps1 ...`, or set the
+policy once for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### Setup
+
+```powershell
+git clone https://github.com/NextGenRF-Design-Inc/KuiperLinuxBytepipe.git
+cd KuiperLinuxBytepipe
+.\sw\setup-workspace.ps1
+```
+
+### Prepare the SD card
+
+Needs Python 3 and `curl.exe` (shipped with Windows 10 and later). Find the
+card's **disk number** — not its drive letter — and check it is the one you
+mean:
+
+```powershell
+Get-Disk | Select-Object Number, FriendlyName, BusType, Size
+```
+
+Then, **from an elevated PowerShell** (Run as administrator), download, verify,
+flash and install the kernel:
+
+```powershell
+.\sw\install-kernel.ps1 prebuilt -Disk 2
+```
+
+It refuses anything that is not removable media, the system or boot disk, a
+disk backing this repository, the download cache or the working directory, a
+disk hosting a page file, a dynamic or clustered disk, and a reader with no
+card in it. It asks you to type `ERASE <number>` before writing, re-checks the
+disk's identity after you answer and again after the write, and verifies the
+image by reading it back. It prints the `$env:BOOT_PATH` line to use for the
+rest of the steps.
+
+If you would rather write the card with a GUI imager — ADI's own
+[Kuiper Imager](https://github.com/analogdevicesinc/kuiper-imager) fetches and
+verifies the release for you; Raspberry Pi Imager, Balena Etcher and Win32 Disk
+Imager take the extracted `.img` — then pick **`2025-03-18-ADI-Kuiper-full`**,
+the release the files in `prebuilt/` were built against and the one
+`sw/flash-kuiper.py` pins. Leave the Kuiper Imager's own **Configure** step
+alone: it targets ADI eval boards, and Bytepipe's boot files come from
+`prebuilt/` in the steps below.
+
+When you reinsert the card, Windows mounts the BOOT partition as a drive letter
+and may offer to format the other partitions — **decline that.** The root
+filesystem is ext4 and Windows cannot read it; formatting it destroys the card.
+
+Then install the kernel onto the BOOT drive on its own:
+
+```powershell
+.\sw\install-kernel.ps1 prebuilt E:\
+```
+
+### Install boot files
+
+As on Linux, and with the same rule: **BOOT.BIN and the device tree must come
+from the same variant.** They encode different PL addresses, and crossing them
+does not produce an error — `cf_axi_dds` binds an address the fabric does not
+implement and the transmit path fails silently, so a mismatched pair looks like
+a working board that will not transmit. The scripts below take `-Variant` for
+this reason and install the matching file for you; if you ever copy these files
+by hand instead, check the pair twice against
+[`prebuilt/README.md`](prebuilt/README.md).
+
+```powershell
+.\sw\use-prebuilt-boot-bin.ps1 -Variant basic 3CG E:\
+.\sw\use-prebuilt-dtb.ps1      -Variant basic E:\
+.\sw\use-prebuilt-dpd.ps1 boost E:\
+.\sw\finalize-sd.ps1 E:\
+```
+
+Each copy is flushed to the card as it is written, but still eject the card
+with Safely Remove Hardware before pulling it out.
+
+### Build from source
+
+HDL builds were already supported: set `XILINX_ROOT` to the directory holding
+`Vivado\` and `Vitis\`, then
+
+```powershell
+.\sw\compile-xsa.cmd 3CG
+```
+
+BOOT.BIN can be assembled on Windows too, with `xsct` and `bootgen`, but
+`bl31.elf` has to be supplied:
+
+```powershell
+.\sw\use-prebuilt-uboot.ps1
+.\sw\use-prebuilt-xsa.ps1 3CG
+.\sw\compile-boot-bin.ps1 3CG E:\ -Bl31 C:\path\to\bl31.elf
+```
+
+### What still needs Linux
+
+These build with `make` and `aarch64-linux-gnu-gcc`, so they need a Linux
+cross toolchain. Use WSL or a Linux host and the `.sh` scripts:
+
+- **ARM Trusted Firmware** (`bl31.elf`). This is why `compile-boot-bin.ps1`
+  requires `-Bl31`: the Linux script's `download` mode clones and builds ATF.
+  Most users never need it — every variant in `prebuilt/` ships a BOOT.BIN
+  already.
+- **U-Boot** (`compile-uboot.sh`) and the **device tree** (`compile-dtb.sh`).
+  Both are kept prebuilt in `prebuilt/`.
+- **The kernel.** Prebuilt and not built by any script on either platform.
+
+Running the `.sh` scripts under WSL also works for the SD card itself, but only
+with a USB card reader: an internal SDIO or PCIe reader cannot be attached to
+WSL.
 
 ## Build notes
 
