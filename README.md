@@ -94,6 +94,25 @@ bash sw/use-prebuilt-boot-bin.sh --variant dpd_pl_fh 3CG "$BOOT_PATH"
 
 Install the matching device tree from the same variant folder, below.
 
+On Windows, copy it by hand to the root of the BOOT drive, **renaming it to
+`BOOT.BIN`** — the source files are named per model and variant, the
+destination never is:
+
+```powershell
+Copy-Item .\prebuilt\basic\BOOT_3CG.BIN E:\BOOT.BIN -Force
+```
+
+| Variant | Source |
+|---|---|
+| `basic` | `prebuilt\basic\BOOT_3CG.BIN` |
+| `dpd` | `prebuilt\dpd\BOOT_3CG_dpd.BIN` |
+| `dpd_pl_fh` | `prebuilt\dpd_pl_fh\BOOT_3CG_dpd_pl_fh.BIN` |
+| `legacy` | `prebuilt\basic\legacy-0x84a0a000\BOOT_3CG.BIN` |
+
+Use `3EG` in place of `3CG` where appropriate. `dpd\BOOT_3EG_dpd.BIN` is a
+byte-identical copy of `basic\BOOT_3EG.BIN`; the folder is complete so that
+every variant and model pair exists.
+
 ### Prebuilt device tree
 
 [Script](sw/use-prebuilt-dtb.sh)
@@ -110,8 +129,31 @@ bash sw/use-prebuilt-dtb.sh --variant dpd_pl_fh "$BOOT_PATH"
 bash sw/use-prebuilt-dtb.sh --file system_boost.dtb "$BOOT_PATH"
 ```
 
+On Windows, copy the tree by hand, **renaming it to `system.dtb`**:
+
+```powershell
+Copy-Item .\prebuilt\basic\system.dtb E:\system.dtb -Force
+```
+
+| Variant | Default tree |
+|---|---|
+| `basic` | `prebuilt\basic\system.dtb` |
+| `dpd` | `prebuilt\dpd\system_dpd.dtb` |
+| `dpd_pl_fh` | `prebuilt\dpd_pl_fh\system_dpd_pl_fh.dtb` |
+| `legacy` | `prebuilt\basic\legacy-0x84a0a000\system.dtb` |
+
+Any other tree in the same folder may be used instead — for example
+`prebuilt\basic\system_boost.dtb` for DPD on the `basic` bitstream — but it
+must come from the folder the BOOT.BIN came from. **The variant that BOOT.BIN
+came from and the variant this tree comes from must be the same**: crossing them
+leaves `cf_axi_dds` bound to an address the fabric does not implement, with no
+error at copy time.
+
 After booting, `dmesg | grep cf_axi_dds` prints the address it bound to. That is
 the cheapest check that the bitstream and the tree agree.
+
+On Windows there is no `dmesg` on the host — read it on the board over the
+serial console at 115200 baud, after booting the card.
 
 ## Build from source
 
