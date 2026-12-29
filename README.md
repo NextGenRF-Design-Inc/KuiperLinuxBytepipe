@@ -49,7 +49,7 @@ Use `stock` instead of `prebuilt` to select Kuiper’s stock kernel.
 
 ### Prepare the SD card on Windows
 
-The flashing scripts are Linux only. On Windows, write the card with ADI’s Kuiper Imager and copy the kernel by hand. Only the FAT32 **BOOT** partition is visible to Windows; that is the only partition the manual steps touch.
+The flashing scripts in this section are Linux only. On Windows, write the card with ADI’s Kuiper Imager and copy the kernel by hand. Only the FAT32 **BOOT** partition is visible to Windows; that is the only partition the manual steps touch.
 
 1. Get the [ADI Kuiper Imager](https://github.com/analogdevicesinc/kuiper-imager). It fetches, writes and verifies Kuiper images itself, so no separate download, unzip or checksum step is needed. From its [releases](https://github.com/analogdevicesinc/kuiper-imager/releases) take the Windows archive — a self-contained folder rather than an installer — unpack it and run `kuiper-imager.exe`. Releases are currently pre-release (`v1.0.0-rc3` at the time of writing).
 
@@ -67,7 +67,7 @@ The flashing scripts are Linux only. On Windows, write the card with ADI’s Kui
 
    For Kuiper’s stock kernel, copy `E:\zynqmp-common\Image` to `E:\Image` instead.
 
-The remaining boot files are installed the same way: copy the chosen variant’s `BOOT.BIN`, `system.dtb` and `prebuilt\boot.scr` from `prebuilt/` to the root of the BOOT drive, keeping BOOT.BIN and the device tree from the same variant. See [`prebuilt/README.md`](prebuilt/README.md) for the file names. Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
+The remaining boot files are installed the same way: copy the chosen variant’s `BOOT.BIN`, `system.dtb` and `prebuilt\boot.scr` from `prebuilt/` to the root of the BOOT drive. **`BOOT.BIN` and `system.dtb` must come from the same variant** — they encode different PL addresses, and crossing them breaks the transmit path with no error at all, so check both before you copy. See [`prebuilt/README.md`](prebuilt/README.md) for the file names. Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
 
 ## Install boot files
 
