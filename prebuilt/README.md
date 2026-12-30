@@ -37,7 +37,8 @@ It prints the address it bound to. Cheapest confirmation there is.
 The previous `BOOT_3CG.BIN` and its device trees put TX1 at `0x84a0a000`. They
 are **the most thoroughly exercised artifacts in this repository** — this
 project's DPD results, including the 10.75 dB ACPR figure, were measured on
-that bitstream with `system_boost.dtb` and the `Image_dpd` kernel.
+that bitstream with `system_boost.dtb` and the kernel now called
+`Image_dpd.pre-psgtr`.
 
 They were moved rather than deleted because replacing the bitstream does not
 retroactively make them wrong; it makes them *a matched set for a different
@@ -91,10 +92,16 @@ half-period in 100 MHz clocks. See `hdl/VARIANTS.md`.
 
 ### Root — variant agnostic
 
-`Image`, `Image_dpd`, `u-boot.elf`, `boot.scr` and both FSBLs. Kernels take
-their addresses from the device tree, so `Image_dpd` runs on any of the three —
-which is what makes "install the kernel alone" the cheap way to add DPD to a
-working board. FSBLs are per part, not per variant.
+`Image`, `Image_dpd`, `Image.pre-psgtr`, `Image_dpd.pre-psgtr`, `u-boot.elf`,
+`boot.scr` and both FSBLs. Kernels take their addresses from the device tree, so
+`Image_dpd` runs on any of the three variants — which is what makes "install the
+kernel alone" the cheap way to add DPD to a working board. FSBLs are per part,
+not per variant.
+
+**`Image` and `Image_dpd` carry the PS-GTR fix as of 2026-12-30**; the kernels
+they replaced are the `.pre-psgtr` pair, kept so the 2026-12-03 DPD measurement
+record stays identifiable. Identify a kernel by md5, not by filename — the names
+changed and the bytes did not.
 
 ## SATA, USB 3.0 and DisplayPort fix (2026-12-30)
 
@@ -119,7 +126,7 @@ figures were measured on; patching it would both break the guarantee that
 nothing in it can be mispaired with anything outside and overwrite a measured
 record.
 
-### The kernel half: `Image_psgtr` and `Image_dpd_psgtr`
+### The kernel half: `Image` and `Image_dpd` are now the FIXED kernels
 
 The device-tree change alone does **not** fix SATA -- it moves the failure from
 the phy lookup to `PLL lock timeout`. The rest is in the kernel:
@@ -128,39 +135,50 @@ the phy lookup to `PLL lock timeout`. The rest is in the kernel:
 the patch the VersaClock's outputs stay chained off fod0 and USB 3.0 and SATA
 see a 27 MHz PS-GTR reference instead of 52 and 125 MHz.
 
-`Image` and `Image_dpd` are **left exactly as they were**, because `Image_dpd`
-is the kernel this project's DPD results were measured on. The fixed kernels are
-added alongside:
+**`Image` and `Image_dpd` ARE the fixed kernels as of 2026-12-30**, so every
+script that installs `prebuilt/Image` or `prebuilt/Image_dpd` now installs a
+kernel on which DisplayPort, USB 3.0 and SATA probe. No script changed: they
+already referenced these two names, which is the point of renaming rather than
+adding.
 
-| Kernel | size | md5 | `BytePipe 0010` | VC5 driver |
-|---|---|---|---|---|
-| `Image` | 38,539,776 | `2c52a68d0f8e` | 0 | yes |
-| `Image_dpd` | 38,605,312 | `1591bb0cd16a` | 4 | **no** |
-| `Image_psgtr` | 38,670,848 | `29b685f06e9c` | 0 | yes |
-| `Image_dpd_psgtr` | 38,670,848 | `5260feef2c30` | **4** | yes |
+The kernels they replaced are kept as `Image.pre-psgtr` and
+`Image_dpd.pre-psgtr`, because `Image_dpd.pre-psgtr` is the kernel this
+project's **2026-12-03** DPD results were measured on and replacing a filename
+does not make a measured record wrong. Identify any of the four by md5, never by
+name:
+
+| Kernel | size | md5 | `BytePipe 0010` | VC5 driver | `uname -r` |
+|---|---|---|---|---|---|
+| `Image` | 38,670,848 | `29b685f06e9c` | 0 | yes | `6.1.70-psgtr` |
+| `Image_dpd` | 38,670,848 | `5260feef2c30` | **4** | yes | `6.1.70-psgtr` |
+| `Image.pre-psgtr` | 38,539,776 | `2c52a68d0f8e` | 0 | yes | `6.1.70-g2e8908932dfd-dirty` |
+| `Image_dpd.pre-psgtr` | 38,605,312 | `1591bb0cd16a` | 4 | **no** | `6.1.70-35304-g2e8908932dfd-dirty` |
 
 Counts are `strings -n 8 <file> | grep -c 'BytePipe 0010'` and
 `strings <file> | grep -c 'idt,5p49v5935'`.
 
-**Two cautions about that table.** `Image` already carried the VC5 driver and
-`Image_dpd` never did, so the two shipped kernels were built from different
-configs -- worth knowing before assuming they differ only by the DPD patches.
-And **the VC5 column cannot prove the reparent patch**: it only shows the driver
-is compiled in. The reparent change adds no string. The one proof is the clock
-rates on a running board, below.
+**Two cautions about that table.** `Image.pre-psgtr` already carried the VC5
+driver and `Image_dpd.pre-psgtr` never did, so the two previously shipped
+kernels were built from different configs -- worth knowing before assuming they
+differ only by the DPD patches. And **the VC5 column cannot prove the reparent
+patch**: it only shows the driver is compiled in. The reparent change adds no
+string. The one proof is the clock rates on a running board, below.
 
 Both fixed kernels are `6.1.70-psgtr` and both are built from tag `2023_r2_p1`;
-`Image_dpd_psgtr` additionally carries the same navassa stack as `Image_dpd`,
-which is why its `BytePipe 0010` count is 4, matching it.
+`Image_dpd` additionally carries the same navassa stack as its predecessor,
+which is why its `BytePipe 0010` count is 4.
 
 ### Test status of this fix
 
 | File | SATA DT fix | Kernel fix | Booted |
 |---|---|---|---|
-| `dpd_pl_fh/system_dpd_pl_fh.dtb` + `Image_dpd_psgtr` | yes | yes | **yes -- measured, see below** |
-| `basic/system.dtb`, `system_boost*.dtb` (5) | yes | n/a | **no** |
+| `dpd_pl_fh/system_dpd_pl_fh.dtb` + `Image_dpd` | yes | yes | **yes -- measured, see below** |
+| `basic/system.dtb` + `basic/BOOT_3CG.BIN` + `Image` | yes | yes | **yes -- 3CG, 2026-12-30** |
+| `basic/system_boost.dtb` + `Image_dpd` | yes | yes | **yes -- all DPD/FH figures below** |
+| `basic/system_boost_fh2.dtb` | yes | n/a | **yes -- 3CG, 2026-12-30** |
+| `basic/system_boost_fh0.dtb`, `_fh1.dtb` | yes | n/a | **no -- and now redundant, see below** |
 | `dpd/system_dpd.dtb` | yes | n/a | **no** |
-| `Image_psgtr` | n/a | yes | **no** |
+| `Image` (fixed) | n/a | yes | **yes -- 3CG, 2026-12-30** |
 | `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a | n/a |
 
 Measured 2026-12-30 on an XCZU3CG board booting Kuiper from SD, with
@@ -200,35 +218,100 @@ recovery is pulling the card. Their trees took the identical `+9/-1` patch.
 | `basic/BOOT_3EG.BIN` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound at the expected addresses, eight IIO devices, four channels at 61.44 MSPS / 40 MHz, both receivers streaming live samples |
 | `basic/3EG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it |
 | `basic/3CG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it; its bitstream md5 agrees with the `impl_1` output and with the copy bootgen embedded |
-| `basic/system_boost.dtb` | **yes** | byte-identical to the tree running on the bench board when TX1 bound at `0x84A04000` |
-| `basic/system.dtb` | **no** | the same 4-byte TX1 patch as `system_boost.dtb`, verified by `dtc` diff but not booted |
-| `basic/system_boost_fh0/1/2.dtb` | **no** | as above; they differ from `system_boost.dtb` only in `adi,fh-mode` |
-| `dpd/BOOT_3EG_dpd.BIN` | **configuration only — no RF** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and `Image_dpd`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
+| `basic/system_boost.dtb` | **yes -- and it is the DPD/FH measurement tree** | md5 `90e7b63d4513ff51b99ee146fe70e4c3`, confirmed live on the bench board's `/boot/system.dtb`. Every DPD and frequency-hopping figure in this project from 2026-12-30 was measured on it |
+| `basic/system.dtb` | **yes** | 2026-12-30 on an XCZU3CG (eMMC CID serial `0x32f5e09a`) with `basic/BOOT_3CG.BIN` and `Image` (md5 `29b685f0…`, the fixed kernel), all three md5-confirmed live (`541a3c0c…`, `9e2ffa67…`, `29b685f0…`). Radio and all PL cores bound, all four PS-GTR devices bound, VersaClock at 27/27/52/125 MHz, `ahci-ceva` at 6 Gbps. **First boot of this tree, and of that triple** |
+| `basic/system_boost_fh2.dtb` | **yes** | 2026-12-30 on an XCZU3CG, md5 `27de5c825f80dde76da6ef21d56227b3`: ADRV9002 Rev 12.0, nine IIO devices, **0 probe errors**, five PL cores with TX1 DDS at `0x84a04000`, all four PS-GTR devices bound |
+| `basic/system_boost_fh0.dtb`, `_fh1.dtb` | **no, and largely redundant** | they differ from `system_boost.dtb` only in `adi,fh-mode`, and **`fh_mode` turned out to be a runtime debugfs knob** -- the device tree's `adi,fh-mode` only matters at probe, so hop modes are selected at run time without a DTB swap or a reboot. Kept because the probe-time value still decides what the driver accepts (a mode-3 tree is the only one that may carry `adi,fh-hop-signal-2`) |
+| `dpd/BOOT_3EG_dpd.BIN` | **configuration only — no RF** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and the kernel now called `Image_dpd.pre-psgtr`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
 | `dpd/BOOT_3CG_dpd.BIN`, `dpd/system_dpd.dtb` | **claimed** | `README_dpd.md` records this pair as byte-identical to the 2026-12-03 image used in the kernel-0010 work that reached about −42 dBc. Not re-verified |
 | `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, and the hop generator measured 167 / 83 / 41 ms at the three half-periods |
-| `dpd_pl_fh/*` (3CG) | **yes** | 2026-12-17: booted, all cores bound at `0x84A04000`, and the hop generator measured at three half-periods an octave apart, all matching 100 MHz |
-| `Image_dpd` | **yes** | the kernel running on the bench board |
-| `Image` | **assumed** | stock ADI kernel, not separately exercised |
+| `dpd_pl_fh/*` (3CG) | **yes, and now with RF** | 2026-12-17: booted, all cores bound at `0x84A04000`, hop generator measured at three half-periods an octave apart, all matching 100 MHz. 2026-12-30: `BOOT_3CG_dpd_pl_fh.BIN` (md5 `14c99d2562d8fc8f6d7df0389f6bb8e5`) confirmed live as the bench board's `/boot/BOOT.BIN` for every DPD and hopping measurement below |
+| `Image_dpd` | **yes -- and it is the DPD measurement kernel** | md5 `5260feef2c30529fbaccaf4cda62537c`, confirmed live on the bench board's `/boot/Image`. Every DPD/FH figure below was measured on it |
+| `Image` | **yes** | 2026-12-30 on an XCZU3CG, md5 `29b685f06e9c38adc7f1f41a0c51ba25`, reporting `6.1.70-psgtr`, with all four PS-GTR devices bound |
+| `Image_dpd.pre-psgtr` | **yes** | the kernel the 2026-12-03 work ran on. Superseded, kept so that record stays identifiable by hash |
+| `Image.pre-psgtr` | **assumed** | stock ADI kernel, not separately exercised |
 | `u-boot.elf`, `boot.scr`, FSBLs | **yes** | every boot on this bench uses them |
 | `basic/legacy-0x84a0a000/BOOT_3CG.BIN` and its trees | **yes, extensively** | the bitstream this project's DPD and ACPR results were measured on |
 | `basic/legacy-0x84a0a000/BOOT_3EG.BIN`, `3EG/system_top.xsa` | **no** | no XCZU3EG board has been available |
 
-### What "tested" means for the dpd rows, and what it does not
+### DPD performance HAS now been measured on these artifacts (2026-12-30)
 
-**No DPD performance has been measured on any of these artifacts.** The dpd rows
-record that the configuration comes up: cores bound at the right address, the
-`BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live in
-the device tree, and `tx1_dpd_init_config` reading `enable: 1`. Every one of
-those is a register or device-tree read with **the transmitter `primed` at
-−40 dB and nothing radiating**.
+The previous version of this section said **"No DPD performance has been
+measured on any of these artifacts"** and that the project's figures were from
+2026-12-03 on different artifacts. **That is now false**, and the artifacts are
+identified by hash rather than by name:
 
-What that does *not* establish: ACPR, any before/after comparison, LUT
-convergence, or whether the predistorter improves anything. The project's
-performance figures — about −42 dBc, and 10.75 dB ACPR — are from 2026-12-03 and
-earlier, on different artifacts, and nothing since has touched them.
+```
+/boot/BOOT.BIN    14c99d2562d8fc8f6d7df0389f6bb8e5  = dpd_pl_fh/BOOT_3CG_dpd_pl_fh.BIN
+/boot/system.dtb  90e7b63d4513ff51b99ee146fe70e4c3  = basic/system_boost.dtb
+/boot/Image       5260feef2c30529fbaccaf4cda62537c  = Image_dpd
+```
 
-**DPD being armed is not DPD working.** Treat these rows as "it boots into the
-DPD configuration", which is what they say and all they say.
+All three read back off the running bench board, an XCZU3CG (eMMC CID serial
+`0x2e2cb508`), so this is an exact prebuilt triple and the results below are
+reproducible from this folder alone.
+
+**Quote the ACPR geometry with every figure below:** 40 MHz span, 9 MHz channel,
++-10 MHz offsets, reference level 0, analog attenuation -6 dB, `user_dpd` at
+61.44 MSPS. The 100 MHz / 10 MHz / 11 MHz geometry is a different definition and
+returns a lower number for the same state.
+
+| What | DPD off | DPD on | improvement |
+|---|---|---|---|
+| 4.8 GHz static | -33.87 / -34.22 | -44.84 / -44.00 | **10.97 / 9.79 dB** |
+| best region bank (4756 MHz) | - | - | **11.75 / 11.51 dB** |
+| per-region DPD while hopping, mode 2 | - | - | **11.18 / 10.59 dB** at 4756 |
+| per-region DPD while hopping, mode 3 (dual hop) | - | - | **10.42 / 9.75 dB** at 4756 |
+
+Seven region banks were trained across 4455-4892 MHz and each hopped frame takes
+its own region's bank, in both LO-retune modes. Per-frame attenuation also works:
+seven distinct values were applied, flattening channel power from a 7.51 dB
+spread to **0.78 dB**.
+
+**Every figure is a LOWER BOUND.** At these settings the corrected adjacent
+channel rests about 0.3 dB above the analyser noise floor, and across all seven
+anchors the measured improvement equals the available dynamic range
+`(channel power - floor) - |DPD off|` to within 0.4 dB. The band's shape is
+therefore the PA's 7.4 dB output profile and the instrument's floor, not DPD's
+ceiling.
+
+**Two things these artifacts do NOT do.** The LO-mux hop modes (0 and 1) apply
+**no** per-entry hop attenuation at all -- the frame comes up at the parked
+minimum, 34 dB colder than the table asks -- so per-region DPD cannot be measured
+in them. And `basic/system_boost_fh0.dtb` / `_fh1.dtb` are not how you select a
+hop mode: `fh_mode` is a runtime debugfs knob.
+
+### What the dpd 3EG rows mean, and what they do not
+
+The 3EG dpd rows below still record configuration only: cores bound at the right
+address, the `BytePipe 0010` port-switch message present,
+`adi,dac-full-scale-boost` live in the device tree, and `tx1_dpd_init_config`
+reading `enable: 1`. Every one of those is a register or device-tree read with
+**the transmitter `primed` at -40 dB and nothing radiating**. No XCZU3EG board
+has had RF applied. **DPD being armed is not DPD working** -- for those rows,
+treat them as "it boots into the DPD configuration", which is all they say.
+
+### The TCXO is on by a hardware default, not by anything in this folder
+
+Verified 2026-12-30 on a fresh boot of `basic/BOOT_3CG.BIN` +
+`basic/system.dtb` + `Image`, before any GPIO write: all twelve analog GPIOs
+read `dir=0 val=0`, **AGPIO7 included**, and `adrv9002-phy Rev 12.0` still
+initialised with zero `spi0.0` failures. So that triple is **self-sufficient** --
+it does not depend on anything in a rootfs to bring the reference up.
+
+Recorded because the inverse would be a trap: if the reference had been asserted
+before that boot, every row above would have silently depended on a file that is
+not in this repository. What no artifact here guarantees is the hardware default
+itself.
+
+**What AGPIO7 does is contested between the two knowledge bases** -- one has it
+as the TCXO *enable* (high = oscillator on), the other as a TCXO/external-clock
+*select*. They are not equally supported: the enable reading has measurements
+behind it, including a 69 dB collapse attributed to driving it low, and the
+select reading has none that could be found. Not resolved here, and the pin was
+never driven low. Treat driving AGPIO7 as dangerous either way, and note its
+direction is **per nibble** -- setting a direction on AGPIO4, 5 or 6 leaves
+AGPIO7 an output too.
 
 ### A note on how the I/Q test was judged
 
