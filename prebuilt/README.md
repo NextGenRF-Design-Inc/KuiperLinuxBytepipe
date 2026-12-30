@@ -66,6 +66,11 @@ the device tree**, not from the bitstream — `axi_adrv9001` has no DPD paramete
 `basic/BOOT_3CG.BIN` + `basic/system_boost.dtb` + `Image_dpd` is a complete DPD
 configuration.
 
+**Before measuring anything received on this variant**, read "The RX1A/RX2A LNAs
+are off by default" below: the carrier's LNAs sit in the A-input paths, are off
+at power-on, and cost about 35 dB on-vs-off. `basic` also boots with both
+transmitters `rf_enabled` at -10 dB.
+
 ### `dpd/` — DPD bitstream
 
 `BOOT_3CG_dpd.BIN`, `BOOT_3EG_dpd.BIN` and `system_dpd.dtb`.
@@ -219,7 +224,7 @@ recovery is pulling the card. Their trees took the identical `+9/-1` patch.
 | `basic/3EG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it |
 | `basic/3CG/system_top.xsa` | **yes** | the BOOT.BIN above was built from it; its bitstream md5 agrees with the `impl_1` output and with the copy bootgen embedded |
 | `basic/system_boost.dtb` | **yes -- and it is the DPD/FH measurement tree** | md5 `90e7b63d4513ff51b99ee146fe70e4c3`, confirmed live on the bench board's `/boot/system.dtb`. Every DPD and frequency-hopping figure in this project from 2026-12-30 was measured on it |
-| `basic/system.dtb` | **yes** | 2026-12-30 on an XCZU3CG (eMMC CID serial `0x32f5e09a`) with `basic/BOOT_3CG.BIN` and `Image` (md5 `29b685f0…`, the fixed kernel), all three md5-confirmed live (`541a3c0c…`, `9e2ffa67…`, `29b685f0…`). Radio and all PL cores bound, all four PS-GTR devices bound, VersaClock at 27/27/52/125 MHz, `ahci-ceva` at 6 Gbps. **First boot of this tree, and of that triple** |
+| `basic/system.dtb` | **yes** | 2026-12-30 on an XCZU3CG (eMMC CID serial `0x32f5e09a`) with `basic/BOOT_3CG.BIN` and `Image` (md5 `29b685f0…`, the fixed kernel), all three md5-confirmed live (`541a3c0c…`, `9e2ffa67…`, `29b685f0…`). Radio and all PL cores bound, all four PS-GTR devices bound, VersaClock at 27/27/52/125 MHz, `ahci-ceva` at 6 Gbps. **First boot of this tree, and of that triple**. RF over cabled loopback also measured on this triple -- see "RF through the ELB cables" below |
 | `basic/system_boost_fh2.dtb` | **yes** | 2026-12-30 on an XCZU3CG, md5 `27de5c825f80dde76da6ef21d56227b3`: ADRV9002 Rev 12.0, nine IIO devices, **0 probe errors**, five PL cores with TX1 DDS at `0x84a04000`, all four PS-GTR devices bound |
 | `basic/system_boost_fh0.dtb`, `_fh1.dtb` | **no, and largely redundant** | they differ from `system_boost.dtb` only in `adi,fh-mode`, and **`fh_mode` turned out to be a runtime debugfs knob** -- the device tree's `adi,fh-mode` only matters at probe, so hop modes are selected at run time without a DTB swap or a reboot. Kept because the probe-time value still decides what the driver accepts (a mode-3 tree is the only one that may carry `adi,fh-hop-signal-2`) |
 | `dpd/BOOT_3EG_dpd.BIN` | **configuration only — no RF** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and the kernel now called `Image_dpd.pre-psgtr`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
@@ -312,6 +317,82 @@ select reading has none that could be found. Not resolved here, and the pin was
 never driven low. Treat driving AGPIO7 as dangerous either way, and note its
 direction is **per nibble** -- setting a direction on AGPIO4, 5 or 6 leaves
 AGPIO7 an output too.
+
+### The RX1A/RX2A LNAs are off by default, and that invalidates any absolute level
+
+**Read this before quoting any received power measured through an A input.**
+
+The HDK carrier has a TQP3M9035 LNA in front of **each receiver's A input** —
+RX1A (J7) and RX2A (J13). The B inputs (J5, J9) bypass them. **The LNAs are off
+by default**, and an off LNA costs about **20 dB of insertion loss**, so on-vs-off
+is roughly **35 dB at 2.45 GHz**. Measured here on an XCZU3CG: **20.0 dB** of RX1
+noise floor between the enable high and low, back to back with only the enable
+register changed.
+
+An off LNA is **not** a fixed attenuator — its path is nonlinear, so a level taken
+with it off cannot be corrected by adding a constant.
+
+**This misleads in a specific and expensive way.** On 2026-12-30, with the RX1 LNA
+off, TX1 produced *nothing measurable* at either receiver on this variant, even at
+0 dB attenuation, and was written up as a dead transmitter. With the RX1 LNA on,
+its tone sits **+20.5 dB above the floor** and tracks its attenuator. The
+transmitter was fine; the receiver was 35 dB deaf. Expect an off LNA to look like
+a transmitter or cable fault.
+
+The enables are **ADRV9002 analog GPIOs**, not the ORx GPIOs, and which ones
+depends on board revision — read the strap on PS MIO3/MIO2/MIO0:
+
+| Strap | Revision | RX1 LNA | RX2 LNA |
+|---|---|---|---|
+| 7 | HwVer 2 | AGPIO6 | AGPIO5 |
+| 3 | HwVer 3 | AGPIO1 | AGPIO9 |
+
+They are driven through the driver's debugfs (`agpioN_direction`, `agpioN_value`).
+Two cautions:
+
+* **A profile load returns the AGPIOs to inputs.** Re-enable after every load, or
+  every level is ~35 dB low again.
+* **On HwVer 2 the RX1 LNA shares its direction nibble with AGPIO7**, and the
+  direction is per-nibble in hardware. Register `0x35a` powers up with bit 7
+  clear, so arming that nibble carelessly drives AGPIO7 low. See the TCXO section
+  above for why that matters and why it fails late rather than immediately.
+
+### RF through the ELB cables on `basic` + 3CG (2026-12-30)
+
+Measured on an XCZU3CG (eMMC CID serial `0x32f5e09a`) with
+`basic/BOOT_3CG.BIN` + `basic/system.dtb` + `Image`, cabled TX→RX loopback, **no
+PA and no antenna**. Drive set with the ADRV9002 analog attenuator only.
+
+| Path | Result |
+|---|---|
+| TX2 → RX2A, DDS tone | **linear**: 10.0 / 10.0 / 9.9 dB per 10 dB attenuator step |
+| TX2 → RX2A, DMA streaming (`iio_writedev`) | occupied band **+53.2 dB** over the floor |
+| TX1 → RX1A, DDS tone, RX1 LNA **on** | **+20.5 dB** over the floor, tracks the attenuator |
+| TX1 → RX1A, DDS tone, RX1 LNA **off** | nothing measurable, even at 0 dB attenuation |
+
+**Unresolved:** at equal LNA state, TX1 at 0 dB lands 55 dB below TX2 at −40 dB, so
+TX1's end-to-end path is about **95 dB weaker** than TX2's. RX1 is ruled out — it
+hears TX2's crosstalk at +23.5 dB — and so is the RX1 LNA, whose noise floor rose
+when enabled. The deficit is on the TX1 side or in that cable. Settling it needs a
+power meter or analyser on TX1 (J3), or swapping the two cables end for end.
+**Do not read this as a fault in these artifacts**: both transmitters work, and
+the asymmetry was measured on one board's cabling.
+
+Two further facts about this variant, both of which cost time to find:
+
+* **It boots TRANSMITTING.** `tx0` and `tx1` come up `rf_enabled` at −10 dB.
+  Nothing in the variant parks them. **Park both before anything else**, and note
+  this is not specific to `basic` — the same was seen on this board's own image
+  and on a 3EG carrier with a PA attached.
+* **The external loopback receiver is not available on `basic`'s profile.**
+  `in_voltage{0,1}_orx_en` returns `-ENODEV`, because the profile reports
+  `TX1/TX2 DPD enable: 0` and `RX Channel Mask: 0xc3`, which lacks the ELB1/ELB2
+  bits (`0x300`). `adi,dpd` *is* present on both TX nodes in `basic/system.dtb` —
+  a device-tree property is a request, the profile decides. Use a DPD profile if
+  you need ORx.
+* **`basic`'s profile comes up with TX and RX LOs 50 MHz apart** — TX at
+  2450 MHz, RX at 2400 MHz, with 9 MHz of RF bandwidth. Harmless in service, but
+  it silently breaks any loopback test that assumes they match.
 
 ### A note on how the I/Q test was judged
 
