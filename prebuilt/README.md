@@ -119,22 +119,76 @@ figures were measured on; patching it would both break the guarantee that
 nothing in it can be mispaired with anything outside and overwrite a measured
 record.
 
-**The kernel half is not in this commit.** The fix also needs
-`CONFIG_COMMON_CLK_VC5=y` and
-`sw/0004-clk-versaclock5-let-an-output-reparent-to-its-own-FOD.patch`, which is
-filed here but not yet built into `Image` or `Image_dpd`. Without it the
-VersaClock outputs stay chained and USB 3.0 and SATA get a 27 MHz PS-GTR
-reference instead of 52 and 125 MHz. **A device tree from this commit on an
-unpatched kernel leaves SATA exactly as broken as before** -- it will get past
-the phy lookup and fail on `PLL lock timeout` instead.
+### The kernel half: `Image_psgtr` and `Image_dpd_psgtr`
 
-| File | SATA fix | Booted with it |
-|---|---|---|
-| `basic/system.dtb`, `system_boost*.dtb` (5) | yes | **no** |
-| `dpd/system_dpd.dtb` | yes | **no** |
-| `dpd_pl_fh/system_dpd_pl_fh.dtb` | yes | **no** |
-| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a |
-| `Image`, `Image_dpd` | **not yet** | n/a |
+The device-tree change alone does **not** fix SATA -- it moves the failure from
+the phy lookup to `PLL lock timeout`. The rest is in the kernel:
+`CONFIG_COMMON_CLK_VC5=y` plus
+`sw/0004-clk-versaclock5-let-an-output-reparent-to-its-own-FOD.patch`. Without
+the patch the VersaClock's outputs stay chained off fod0 and USB 3.0 and SATA
+see a 27 MHz PS-GTR reference instead of 52 and 125 MHz.
+
+`Image` and `Image_dpd` are **left exactly as they were**, because `Image_dpd`
+is the kernel this project's DPD results were measured on. The fixed kernels are
+added alongside:
+
+| Kernel | size | md5 | `BytePipe 0010` | VC5 driver |
+|---|---|---|---|---|
+| `Image` | 38,539,776 | `2c52a68d0f8e` | 0 | yes |
+| `Image_dpd` | 38,605,312 | `1591bb0cd16a` | 4 | **no** |
+| `Image_psgtr` | 38,670,848 | `29b685f06e9c` | 0 | yes |
+| `Image_dpd_psgtr` | 38,670,848 | `5260feef2c30` | **4** | yes |
+
+Counts are `strings -n 8 <file> | grep -c 'BytePipe 0010'` and
+`strings <file> | grep -c 'idt,5p49v5935'`.
+
+**Two cautions about that table.** `Image` already carried the VC5 driver and
+`Image_dpd` never did, so the two shipped kernels were built from different
+configs -- worth knowing before assuming they differ only by the DPD patches.
+And **the VC5 column cannot prove the reparent patch**: it only shows the driver
+is compiled in. The reparent change adds no string. The one proof is the clock
+rates on a running board, below.
+
+Both fixed kernels are `6.1.70-psgtr` and both are built from tag `2023_r2_p1`;
+`Image_dpd_psgtr` additionally carries the same navassa stack as `Image_dpd`,
+which is why its `BytePipe 0010` count is 4, matching it.
+
+### Test status of this fix
+
+| File | SATA DT fix | Kernel fix | Booted |
+|---|---|---|---|
+| `dpd_pl_fh/system_dpd_pl_fh.dtb` + `Image_dpd_psgtr` | yes | yes | **yes -- measured, see below** |
+| `basic/system.dtb`, `system_boost*.dtb` (5) | yes | n/a | **no** |
+| `dpd/system_dpd.dtb` | yes | n/a | **no** |
+| `Image_psgtr` | n/a | yes | **no** |
+| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a | n/a |
+
+Measured 2026-12-30 on an XCZU3CG board booting Kuiper from SD, with
+`BOOT.BIN` left on `dpd_pl_fh` and only the kernel and tree replaced:
+
+```
+out1  27000000 parent=fod0      out3  52000000 parent=fod2
+out2  27000000 parent=fod1      out4 125000000 parent=fod3
+PLL lock timeouts: 0
+fd400000.phy xilinx-psgtr   fd4a0000.display zynqmp-display
+fd0c0000.ahci ahci-ceva     ff9d0000.usb     dwc3-xilinx
+ahci-ceva: AHCI 0001.0301 32 slots 2 ports 6 Gbps -- ata1, ata2
+udc fe200000.usb super-speed      drm card0-DP-1
+```
+
+All four outputs reached their intended rates on their own FODs, which is the
+only direct evidence that the reparent patch works. The radio was unaffected:
+ADRV9002 Rev 12.0, five PL cores with TX1 DDS at `0x84a04000`, nine IIO entries,
+twelve `dpd` debugfs attributes.
+
+`ata1`/`ata2` report `SATA link down` and the DP connector finds no mode because
+nothing is plugged into either; `udc` shows `not attached` for the same reason.
+**Nothing past the physical layer is proven** -- that needs a drive, a monitor
+and a USB host cable.
+
+`basic` and `dpd` were not booted with the fix because that needs a `BOOT.BIN`
+swap, and this folder has no fallback image: if the board does not come back,
+recovery is pulling the card. Their trees took the identical `+9/-1` patch.
 
 ## Test status
 
