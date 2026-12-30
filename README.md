@@ -2,7 +2,7 @@
 
 Prepare a Kuiper Linux SD card for Bytepipe 3CG or 3EG, using prebuilt files or building components from source.
 
-Use Linux for SD-card preparation and software builds. HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
+Use Linux for software builds. SD-card preparation works on Linux with the scripts below, or on Windows with ADI’s Kuiper Imager (see [Prepare the SD card on Windows](#prepare-the-sd-card-on-windows)). HDL builds also support Windows. Source builds use Vivado/Vitis **2023.2**, ADI Linux **2023_r2_p1**, and Xilinx U-Boot **xilinx-v2023.2**.
 
 > **Prebuilt scripts:** `use-prebuilt-*.sh` scripts copy ready-made files from `prebuilt/`: BOOT.BIN and the device tree go to the SD card’s BOOT partition; XSA and U-Boot go to `workspace/` for BOOT.BIN assembly. They select the requested model where applicable and overwrite the destination file. No compilation is required.
 >
@@ -47,6 +47,28 @@ bash sw/install-kernel.sh prebuilt "$BOOT_PATH"
 
 Use `stock` instead of `prebuilt` to select Kuiper’s stock kernel.
 
+### Prepare the SD card on Windows
+
+The flashing scripts in this section are Linux only. On Windows, write the card with ADI’s Kuiper Imager and copy the kernel by hand. Only the FAT32 **BOOT** partition is visible to Windows; that is the only partition the manual steps touch.
+
+1. Get the [ADI Kuiper Imager](https://github.com/analogdevicesinc/kuiper-imager). It fetches, writes and verifies Kuiper images itself, so no separate download, unzip or checksum step is needed. From its [releases](https://github.com/analogdevicesinc/kuiper-imager/releases) take the Windows archive — a self-contained folder rather than an installer — unpack it and run `kuiper-imager.exe`. Releases are currently pre-release (`v1.0.0-rc3` at the time of writing).
+
+2. In the imager’s **Image** card, choose **Download a release** and pick the stock Kuiper release from the picker. A GitHub token is only needed for CI builds, not for the stable channel. **Pick `2025-03-18-ADI-Kuiper-full` if it is offered** — that is the release the `prebuilt/` kernel and boot files in this repository were built against, and the one `sw/flash-kuiper.py` pins on Linux.
+
+3. In the **Storage** card, select the SD card — it is tagged *Removable*, and the system disk cannot be selected. Leave **Verify** on, then **Write** and confirm the drive named in the dialog. **All data on the card will be erased.** Windows prompts for elevation (UAC) at the moment the write starts. Skip the imager’s **Configure** step afterwards: it targets ADI eval boards and carriers, and Bytepipe’s boot files come from `prebuilt/` in the steps below.
+
+4. Reinsert the card. Windows mounts the BOOT partition as a drive letter (for example `E:`) and may offer to format the other partitions — **decline that.**
+
+5. Install the kernel by copying it to BOOT, replacing the image already there:
+
+   ```powershell
+   Copy-Item .\prebuilt\Image E:\Image -Force
+   ```
+
+   For Kuiper’s stock kernel, copy `E:\zynqmp-common\Image` to `E:\Image` instead.
+
+The remaining boot files are installed the same way: copy the chosen variant’s `BOOT.BIN`, `system.dtb` and `prebuilt\boot.scr` from `prebuilt/` to the root of the BOOT drive. **`BOOT.BIN` and `system.dtb` must come from the same variant** — they encode different PL addresses, and crossing them breaks the transmit path with no error at all, so check both before you copy. See [`prebuilt/README.md`](prebuilt/README.md) for the file names. Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
+
 ## Install boot files
 
 Choose prebuilt or compiled files for each component. Each script performs its complete workflow.
@@ -72,6 +94,25 @@ bash sw/use-prebuilt-boot-bin.sh --variant dpd_pl_fh 3CG "$BOOT_PATH"
 
 Install the matching device tree from the same variant folder, below.
 
+On Windows, copy it by hand to the root of the BOOT drive, **renaming it to
+`BOOT.BIN`** — the source files are named per model and variant, the
+destination never is:
+
+```powershell
+Copy-Item .\prebuilt\basic\BOOT_3CG.BIN E:\BOOT.BIN -Force
+```
+
+| Variant | Source |
+|---|---|
+| `basic` | `prebuilt\basic\BOOT_3CG.BIN` |
+| `dpd` | `prebuilt\dpd\BOOT_3CG_dpd.BIN` |
+| `dpd_pl_fh` | `prebuilt\dpd_pl_fh\BOOT_3CG_dpd_pl_fh.BIN` |
+| `legacy` | `prebuilt\basic\legacy-0x84a0a000\BOOT_3CG.BIN` |
+
+Use `3EG` in place of `3CG` where appropriate. `dpd\BOOT_3EG_dpd.BIN` is a
+byte-identical copy of `basic\BOOT_3EG.BIN`; the folder is complete so that
+every variant and model pair exists.
+
 ### Prebuilt device tree
 
 [Script](sw/use-prebuilt-dtb.sh)
@@ -88,8 +129,31 @@ bash sw/use-prebuilt-dtb.sh --variant dpd_pl_fh "$BOOT_PATH"
 bash sw/use-prebuilt-dtb.sh --file system_boost.dtb "$BOOT_PATH"
 ```
 
+On Windows, copy the tree by hand, **renaming it to `system.dtb`**:
+
+```powershell
+Copy-Item .\prebuilt\basic\system.dtb E:\system.dtb -Force
+```
+
+| Variant | Default tree |
+|---|---|
+| `basic` | `prebuilt\basic\system.dtb` |
+| `dpd` | `prebuilt\dpd\system_dpd.dtb` |
+| `dpd_pl_fh` | `prebuilt\dpd_pl_fh\system_dpd_pl_fh.dtb` |
+| `legacy` | `prebuilt\basic\legacy-0x84a0a000\system.dtb` |
+
+Any other tree in the same folder may be used instead — for example
+`prebuilt\basic\system_boost.dtb` for DPD on the `basic` bitstream — but it
+must come from the folder the BOOT.BIN came from. **The variant that BOOT.BIN
+came from and the variant this tree comes from must be the same**: crossing them
+leaves `cf_axi_dds` bound to an address the fabric does not implement, with no
+error at copy time.
+
 After booting, `dmesg | grep cf_axi_dds` prints the address it bound to. That is
 the cheapest check that the bitstream and the tree agree.
+
+On Windows there is no `dmesg` on the host — read it on the board over the
+serial console at 115200 baud, after booting the card.
 
 ## Build from source
 
