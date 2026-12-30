@@ -108,6 +108,55 @@ they replaced are the `.pre-psgtr` pair, kept so the 2026-12-03 DPD measurement
 record stays identifiable. Identify a kernel by md5, not by filename — the names
 changed and the bytes did not.
 
+## The VersaClock runs from its internal 25 MHz crystal (2026-12-30)
+
+**Adam's decision, now true of the shipped blobs.** Eleven of the twelve device
+trees here declared the 5P49V5935's reference as an external 24 MHz fixed-clock:
+
+    vc5-xin { compatible = "fixed-clock"; clock-frequency = <0x16e3600>; };
+    clock-generator@6a { compatible = "idt,5p49v5935"; clocks = <&vc5_xin>;
+                         clock-names = "xin"; ... };
+
+The part's reference is its **integrated 25 MHz crystal**. With an "xin" the vc5
+driver computes every output divider from 24 MHz, i.e. **4.17% off**; with none
+it registers `internal-xtal` at its hardcoded 25 MHz, which is right.
+
+`sw/patch-vc5-xin-dtb.py` removes both the property pair and the orphaned node.
+Applied to the **six current-HDL trees**; `dpd/system_dpd.dtb` never had an xin
+and needed nothing. Each verified by node inventory: exactly one node removed
+(206 -> 205, or 205 -> 204 for the fh trees), no `0x16e3600` constant left, the
+SATA `ceva,*` properties still present, and `leds`/`heartbeat-led` intact.
+
+**`basic/legacy-0x84a0a000/` was deliberately left untouched**, the same policy
+as the SATA fix: it is a matched set for a different bitstream and a measured
+record. Its five trees still carry the xin.
+
+**Confirmed on hardware** (XCZU3EG, eMMC CID `0x06aa3782`, `dpd_pl_fh` +
+patched `system_dpd_pl_fh.dtb` md5 `203f032a7978f45057a4069d7f317d51`):
+
+```
+no clock-names in clock-generator@6a
+internal-xtal                     25000000 Hz
+clock-generator.out1  27000000 Hz  parent=clock-generator.fod0
+clock-generator.out2  27000000 Hz  parent=clock-generator.fod1
+clock-generator.out3  52000000 Hz  parent=clock-generator.fod2
+clock-generator.out4 125000000 Hz  parent=clock-generator.fod3
+zero psgtr messages of any kind -- no PLL lock timeout, no phy poweron failure
+ahci-ceva 2 ports 6 Gbps, UDC super-speed, zynqmp-display bound, radio Rev 12.0
+```
+
+**out2 is now on its own FOD.** This file previously recorded out2 as "still
+chained off out1 -- harmless, it wants that rate". With the xin gone all four
+outputs take their own FOD. Minor, but it means the earlier description is out
+of date rather than merely incomplete.
+
+**What this is NOT.** It is not established as a fix for anything. The one
+DisplayPort failure seen on the 3EG was on a tree carrying this xin, but another
+tree that also carries it bound DP on the same part, so the xin is not shown to
+cause it. This change is made because a wrong reference frequency has no place
+in a shipped device tree, not because it is known to repair a symptom. **Do not
+cite it as a DP fix.**
+
 ## SATA, USB 3.0 and DisplayPort fix (2026-12-30)
 
 All seven **current-HDL** device trees here carry two changes inside
