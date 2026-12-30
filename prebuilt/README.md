@@ -227,9 +227,9 @@ recovery is pulling the card. Their trees took the identical `+9/-1` patch.
 | `basic/system.dtb` | **yes** | 2026-12-30 on an XCZU3CG (eMMC CID serial `0x32f5e09a`) with `basic/BOOT_3CG.BIN` and `Image` (md5 `29b685f0…`, the fixed kernel), all three md5-confirmed live (`541a3c0c…`, `9e2ffa67…`, `29b685f0…`). Radio and all PL cores bound, all four PS-GTR devices bound, VersaClock at 27/27/52/125 MHz, `ahci-ceva` at 6 Gbps. **First boot of this tree, and of that triple**. RF over cabled loopback also measured on this triple -- see "RF through the ELB cables" below |
 | `basic/system_boost_fh2.dtb` | **yes** | 2026-12-30 on an XCZU3CG, md5 `27de5c825f80dde76da6ef21d56227b3`: ADRV9002 Rev 12.0, nine IIO devices, **0 probe errors**, five PL cores with TX1 DDS at `0x84a04000`, all four PS-GTR devices bound |
 | `basic/system_boost_fh0.dtb`, `_fh1.dtb` | **no, and largely redundant** | they differ from `system_boost.dtb` only in `adi,fh-mode`, and **`fh_mode` turned out to be a runtime debugfs knob** -- the device tree's `adi,fh-mode` only matters at probe, so hop modes are selected at run time without a DTB swap or a reboot. Kept because the probe-time value still decides what the driver accepts (a mode-3 tree is the only one that may carry `adi,fh-hop-signal-2`) |
-| `dpd/BOOT_3EG_dpd.BIN` | **configuration only — no RF** | 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and the kernel now called `Image_dpd.pre-psgtr`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
+| `dpd/BOOT_3EG_dpd.BIN` | **yes, with RF** | **2026-12-30: DPD measured at 10.78 / 9.61 dB at 4.8 GHz** on an XCZU3EG (eMMC CID `0x06aa3782`) with `dpd/system_dpd.dtb` and `Image_dpd`, all four PS-GTR devices bound -- see the 3EG section below. Earlier, 2026-12-28: booted on an XCZU3EG board **with `dpd/system_dpd.dtb` and the kernel now called `Image_dpd.pre-psgtr`** — cores bound with TX1 at `0x84A04000`, the `BytePipe 0010` port-switch message present, `adi,dac-full-scale-boost` live on `tx@1`, `tx1_dpd_init_config` reading `enable: 1` with `lutSize 1, model 4`, eight IIO devices. These same bytes had already run as `basic/BOOT_3EG.BIN` on 2026-12-17 with four channels streaming, which covered the bitstream; this run covers the DPD configuration |
 | `dpd/BOOT_3CG_dpd.BIN`, `dpd/system_dpd.dtb` | **claimed** | `README_dpd.md` records this pair as byte-identical to the 2026-12-03 image used in the kernel-0010 work that reached about −42 dBc. Not re-verified |
-| `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, and the hop generator measured 167 / 83 / 41 ms at the three half-periods |
+| `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN`, `dpd_pl_fh/3EG/system_top.xsa` | **yes, and now with RF** | 2026-12-17: booted on an XCZU3EG board, all five PL cores bound, hop generator measured 167 / 83 / 41 ms at the three half-periods. **2026-12-30: DPD 10.79 / 9.50 dB at 4.8 GHz and per-region DPD while hopping**, on eMMC CID `0x06aa3782` -- see the 3EG section below |
 | `dpd_pl_fh/*` (3CG) | **yes, and now with RF** | 2026-12-17: booted, all cores bound at `0x84A04000`, hop generator measured at three half-periods an octave apart, all matching 100 MHz. 2026-12-30: `BOOT_3CG_dpd_pl_fh.BIN` (md5 `14c99d2562d8fc8f6d7df0389f6bb8e5`) confirmed live as the bench board's `/boot/BOOT.BIN` for every DPD and hopping measurement below |
 | `Image_dpd` | **yes -- and it is the DPD measurement kernel** | md5 `5260feef2c30529fbaccaf4cda62537c`, confirmed live on the bench board's `/boot/Image`. Every DPD/FH figure below was measured on it |
 | `Image` | **yes** | 2026-12-30 on an XCZU3CG, md5 `29b685f06e9c38adc7f1f41a0c51ba25`, reporting `6.1.70-psgtr`, with all four PS-GTR devices bound |
@@ -286,15 +286,119 @@ minimum, 34 dB colder than the table asks -- so per-region DPD cannot be measure
 in them. And `basic/system_boost_fh0.dtb` / `_fh1.dtb` are not how you select a
 hop mode: `fh_mode` is a runtime debugfs knob.
 
-### What the dpd 3EG rows mean, and what they do not
+### The 3EG artifacts are now measured on 3EG silicon, with RF (2026-12-30)
 
-The 3EG dpd rows below still record configuration only: cores bound at the right
-address, the `BytePipe 0010` port-switch message present,
-`adi,dac-full-scale-boost` live in the device tree, and `tx1_dpd_init_config`
-reading `enable: 1`. Every one of those is a register or device-tree read with
-**the transmitter `primed` at -40 dB and nothing radiating**. No XCZU3EG board
-has had RF applied. **DPD being armed is not DPD working** -- for those rows,
-treat them as "it boots into the DPD configuration", which is all they say.
+The previous version of this section said no XCZU3EG board had ever had RF
+applied and that the 3EG dpd rows were configuration-only. **That is now false.**
+Measured on an XCZU3EG, eMMC CID serial **`0x06aa3782`**, with a PA attached.
+
+**Confirming the part matters here, because no BOOT.BIN carries a part
+identifier.** All four CPUs come online (`0-3`); both 3CG units in this project
+always logged `CPU2`/`CPU3` "failed to come online", the dual-core-part-on-a-
+quad-core-dtsi signature. That is the cheapest hard check that a 3EG is really
+a 3EG.
+
+| 3EG artifact | md5 | result |
+|---|---|---|
+| `basic/BOOT_3EG.BIN` + `basic/system.dtb` + `Image` | `acd69c06` | boots; radio Rev 12.0, six PL cores at `0x84a0…`, 0 probe errors. **DisplayPort failed on this one boot**, see below |
+| `basic/BOOT_3EG.BIN` + `dpd/system_dpd.dtb` + `Image_dpd` | `acd69c06` | boots, all four PS-GTR bound, **DPD 10.78 / 9.61 dB at 4.8 GHz** |
+| `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN` + `system_dpd_pl_fh.dtb` + `Image_dpd` | `c2ae2a35` | boots, all four PS-GTR bound, **DPD 10.79 / 9.50 dB**, per-region DPD while hopping works |
+
+**`basic` and `dpd` share one 3EG boot image, and that is documented above as
+deliberate** -- `basic/BOOT_3EG.BIN` and `dpd/BOOT_3EG_dpd.BIN` are byte-identical
+because nothing in the PL enables DPD. The two rows above therefore differ only
+in device tree and kernel, which is the intended design and not a packaging
+error. Worth stating because two "different" variants loading the same image
+otherwise looks like a mistake.
+
+**The VC5 / PS-GTR fix carries to the 3EG unchanged:** `1-006a` bound to `vc5`,
+out1/out2 27 MHz, **out3 52 MHz, out4 125 MHz, each on its own FOD**, 0 PLL lock
+timeouts, `ahci-ceva` 2 ports 6 Gbps, UDC `super-speed`, `zynqmp-display` bound.
+The clock rates remain the only direct proof of the reparent patch.
+
+**DisplayPort failed on one boot of four and bound on the other three.**
+`lane 3 (type 8, protocol 4): PLL lock timeout` -> `phy poweron failed -110` ->
+`probe of fd4a0000.display failed with error -110`. Two mechanisms were proposed
+and each was refuted by the next boot: "the carrier" died when
+`dpd/system_dpd.dtb` bound DP on the same part, and "the 24 MHz `vc5-xin`" died
+when `system_dpd_pl_fh.dtb`, which has that xin, also bound DP. **One
+observation per combination, no repeats, so nothing is established** -- a PLL
+lock timeout is a marginal phenomenon and this may simply be intermittent. SATA
+and USB were unaffected every time.
+
+**Eight of the nine trees here declare a 24 MHz `vc5-xin`** (`fixed-clock`,
+`clock-frequency = <0x16e3600>`) while the 5P49V5935's integrated crystal is
+**25 MHz**. Only `dpd/system_dpd.dtb` is clean. Its effect is NOT established;
+what is established is that it is there, in the shipped Linux DTBs and not only
+in the U-Boot DTB where it was previously thought to live.
+
+**Per-region ACPR improvement on the 3EG**, lower / upper, dB, seven banks
+retrained on that carrier because DPD coefficients are PA-specific:
+
+    anchor | 3EG standalone | 3EG hopped | 3CG standalone | 3CG hopped
+     4455  |  5.08 /  4.73  | 4.70/ 4.98 |  5.16 /  4.76  | 4.46/ 4.82
+     4527  |  5.99 /  5.61  | 4.86/ 5.53 |  5.86 /  5.56  | 5.14/ 5.79
+     4600  |  6.82 /  7.32  | 5.90/ 6.78 |  7.33 /  7.47  | 7.13/ 7.39
+     4673  | 17.15 / 18.35* | 6.77/ 9.01 |  9.63 / 10.33  | 9.59/ 8.97
+     4756  | 11.59 / 11.38  | 8.92/11.48 | 11.75 / 11.51  |11.17/10.59
+     4819  |  9.43 /  8.72  | 9.24/ 8.58 |  9.63 /  9.02  | 7.40/ 7.80
+     4892  |  6.42 /  5.36  | 5.29/ 4.90 |  6.67 /  5.62  | 6.16/ 4.98
+
+`*` **not comparable**: 4673's DPD-off baseline was -26.31 dBc against -33..-36
+at every other anchor, so the 17 dB is a bad off-state, not a better correction;
+its DPD-on of -43.46 dBc is in line.
+
+Standalone per-region matches the 3CG within ~0.5 dB everywhere comparable.
+**Hopped per-region runs below the 3CG at the mid anchors** -- 4756 is 8.92
+against 11.17 even with banks retrained on this carrier, while its standalone
+11.59 matches. Specific to hopping here, and unexplained. Retraining the banks
+gained only **+0.41 dB** on average, so bank mismatch is not the explanation.
+Every hopped frame read live attenuation word 120 = 6.00 dB as the table asked.
+
+**All of these are LOWER BOUNDS**, at ~0.3 dB of analyser-floor margin, same as
+the 3CG figures.
+
+**The ELB path on this carrier is healthy and no LNA sits in it** -- worth
+stating given that an off A-input LNA invalidates absolute levels (see below).
+The loopback monitor reads txPeak -2.13 vs rxPeak -6.47 dB and txAvg -8.99 vs
+rxAvg -13.26 dB, a **4.3 dB** gap against the 3CG's 3.1-3.3 dB, with 12 of 12
+iterations successful. An off LNA would add 20-35 dB and a broken ELB about 45.
+The ACPR figures come from a BB60C on the PA output rather than through any
+receiver, so they do not depend on LNA state at all.
+
+**`tx1_external_path_delay_ps` 549800 carries to this carrier unchanged** -- no
+~30 dB collapse, so its ELB group delay matches the other PA carrier's. Do not
+assume that for a cabled loopback; re-measure there.
+
+**Two operational cautions for 3EG work:**
+
+* **It boots transmitting, with a PA attached** -- both channels `rf_enabled` at
+  -10 dB on every one of five boots. Park before anything else.
+* **Init cals fail intermittently**, error 13313 (`0x3401`) / 13315 (`0x3403`),
+  *"Check that no signal is being applied to the Rx ports"*, on roughly half the
+  profile loads -- far more often than on either 3CG. Not deterministic: a retry
+  succeeds, and the seven-bank campaign completed by retrying on a different RX
+  carrier. One failure left the radio wedged with every PHY attribute returning
+  `No such device`, cleared by a reboot. Budget retries.
+
+### What the 3EG rows did NOT cover
+
+No XCZU3EG has been exercised on `basic/system_boost*.dtb`, and
+`basic/legacy-0x84a0a000/BOOT_3EG.BIN` has still never been booted anywhere.
+
+### These filenames are the only provenance these boot images have
+
+**No `BOOT.BIN` here contains any part identifier** -- a grep of all six for
+`zu3cg`/`zu3eg`/`xczu3*`/`3cg`/`3eg` returns nothing. So a 3CG image cannot be
+told from a 3EG image by inspecting it; the only ways are a hash against a known
+record or booting it and seeing whether the PL configures. **Verify by hash, not
+by name.**
+
+This is not hypothetical. On the bench SD card on 2026-12-30,
+`/boot/BOOT.BIN.dpd3cg` was actually `basic/BOOT_3EG.BIN` and
+`/boot/BOOT.BIN.dpd3eg` was actually `dpd/BOOT_3CG_dpd.BIN` -- a 3CG/3EG mix-up
+in both directions, in the filenames of boot images, on a board whose only
+recovery from a bad one is pulling the card.
 
 ### The TCXO is on by a hardware default, not by anything in this folder
 
