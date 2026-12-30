@@ -96,6 +96,46 @@ their addresses from the device tree, so `Image_dpd` runs on any of the three â€
 which is what makes "install the kernel alone" the cheap way to add DPD to a
 working board. FSBLs are per part, not per variant.
 
+## SATA, USB 3.0 and DisplayPort fix (2026-12-30)
+
+All seven **current-HDL** device trees here carry two changes inside
+`ahci@fd0c0000`, applied with `sw/patch-sata-dtb.py` and each verified by a dtc
+diff showing exactly nine added lines and one changed one:
+
+* the psgtr protocol-instance cell `0` -> `1`. The specifier is
+  `<lane, phy_type, instance, refclk>`, so the old value asked for `SATA_0` on
+  lane 1 while `icm_matrix[1]` permits only `SATA_1`, and `xpsgtr_xlate()`
+  returned -EINVAL.
+* the eight `ceva,p[01]-*` OOB timing properties, without which `ahci_ceva`
+  returns -EINVAL and reports it only through `dev_warn`.
+
+`sw/bytepipe.dts` carries the same two changes, and a build from it agrees with
+the patched blobs property-for-property inside that node (`phys` differs only in
+the `&psgtr` phandle, which is per-tree).
+
+**`basic/legacy-0x84a0a000/` was deliberately left untouched.** It is a matched
+set for a different bitstream and the artifacts this project's DPD and ACPR
+figures were measured on; patching it would both break the guarantee that
+nothing in it can be mispaired with anything outside and overwrite a measured
+record.
+
+**The kernel half is not in this commit.** The fix also needs
+`CONFIG_COMMON_CLK_VC5=y` and
+`sw/0004-clk-versaclock5-let-an-output-reparent-to-its-own-FOD.patch`, which is
+filed here but not yet built into `Image` or `Image_dpd`. Without it the
+VersaClock outputs stay chained and USB 3.0 and SATA get a 27 MHz PS-GTR
+reference instead of 52 and 125 MHz. **A device tree from this commit on an
+unpatched kernel leaves SATA exactly as broken as before** -- it will get past
+the phy lookup and fail on `PLL lock timeout` instead.
+
+| File | SATA fix | Booted with it |
+|---|---|---|
+| `basic/system.dtb`, `system_boost*.dtb` (5) | yes | **no** |
+| `dpd/system_dpd.dtb` | yes | **no** |
+| `dpd_pl_fh/system_dpd_pl_fh.dtb` | yes | **no** |
+| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a |
+| `Image`, `Image_dpd` | **not yet** | n/a |
+
 ## Test status
 
 "Tested" means run on a board and observed, not built and checked over.

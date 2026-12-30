@@ -394,8 +394,45 @@
 
 &sata {
 	status = "okay";
+
+	/*
+	 * The psgtr specifier is <lane, phy_type, protocol_instance, ref_clk>:
+	 * instance BEFORE refclk. xpsgtr_xlate() reads args[2] as the instance
+	 * and xpsgtr_set_lane_type() turns (PHY_TYPE_SATA, instance) into
+	 * XPSGTR_TYPE_SATA_<instance>. icm_matrix[1] is
+	 * { PCIE_1, SATA_1, USB0, DP_0, SGMII1 }, so lane 1 carries SATA_1.
+	 *
+	 * This read "... PHY_TYPE_SATA 0 1", asking for SATA_0 on lane 1, so the
+	 * xlate found no match and returned -EINVAL:
+	 *
+	 *     ahci-ceva fd0c0000.ahci: couldn't get PHY in node ahci: -22
+	 *
+	 * Only the instance was wrong -- refclk 1 is right, because &psgtr above
+	 * asks ref1 for 125 MHz. usb0, dwc3_0 and zynqmp_dpsub were already
+	 * correct under this ordering, which is why they bound and SATA did not.
+	 * Xilinx's own zynqmp-zcu216-revA.dts writes the same shape:
+	 * phys = <&psgtr 3 PHY_TYPE_SATA 1 3>.
+	 *
+	 * ahci_ceva also REQUIRES all eight ceva,p[01]-* properties and returns
+	 * -EINVAL without them, reporting it through dev_warn rather than
+	 * dev_err:
+	 *
+	 *     ahci-ceva fd0c0000.ahci: ceva,p0-cominit-params property not defined
+	 *
+	 * They are OOB timing parameters for the controller IP, not board wiring,
+	 * and every Xilinx ZynqMP board in the ADI tree carries these values.
+	 */
+	ceva,p0-cominit-params = /bits/ 8 <0x18 0x40 0x18 0x28>;
+	ceva,p0-comwake-params = /bits/ 8 <0x06 0x14 0x08 0x0E>;
+	ceva,p0-burst-params   = /bits/ 8 <0x13 0x08 0x4A 0x06>;
+	ceva,p0-retry-params   = /bits/ 16 <0x96A4 0x3FFC>;
+	ceva,p1-cominit-params = /bits/ 8 <0x18 0x40 0x18 0x28>;
+	ceva,p1-comwake-params = /bits/ 8 <0x06 0x14 0x08 0x0E>;
+	ceva,p1-burst-params   = /bits/ 8 <0x13 0x08 0x4A 0x06>;
+	ceva,p1-retry-params   = /bits/ 16 <0x96A4 0x3FFC>;
+
 	phy-names = "sata-phy";
-	phys = <&psgtr 1 PHY_TYPE_SATA 0 1>;
+	phys = <&psgtr 1 PHY_TYPE_SATA 1 1>;
 };
 
 /* ULPI SMSC USB3320 */

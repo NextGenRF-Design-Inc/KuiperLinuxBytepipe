@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] clk: versaclock5: let an output reparent to its own FOD
+
+On the BytePipe x9002 the IDT 5P49V5935 at I2C1 0x6a supplies all four PS-GTR
+reference clocks: 27 MHz twice for DisplayPort, 52 MHz for USB 3.0 and 125 MHz
+for SATA. The part powers up with its outputs chained -- out1 from fod0, then
+out2 from out1, out3 from out2, out4 from out3 -- so every output runs at fod0's
+rate and fod1..fod3 sit idle at the driver's 266.667 MHz default.
+
+Each OUTn is a two-way mux of { fod(n-1), out(n-1) } and vc5_clk_out_set_parent()
+can switch it, writing EN_FOD for index 0. But vc5_clk_out_ops has no
+.determine_rate, and a mux with several parents and no .determine_rate can never
+be reparented by the clock framework: clk_set_rate() passes the request straight
+through CLK_SET_RATE_PARENT to whichever parent is already selected. On a chained
+part every rate request therefore lands on fod0, and the last one wins.
+
+That is exactly what happened here. bytepipe.dts asks &psgtr for
+52/125/27/27 MHz across out3/out4/out2/out1; all four requests walked the chain
+down to fod0, the final 27 MHz stuck, and the board came up with all four
+references at 27 MHz. DisplayPort worked, because 27 MHz is what it wanted.
+USB 3.0 got 27 MHz where it needs 52, and SATA 27 where it needs 125 --
+xilinx-psgtr programs the PHY for the rate it reads via its ssc_lookup table, so
+the SATA lane reported "PLL lock timeout" and ahci-ceva failed with -110.
+
+Give the output mux the standard helper. __clk_mux_determine_rate() asks each
+parent what it can provide and picks the best: the FOD has .round_rate and can
+produce the requested rate, while out(n-1) has none and can only offer what it
+is already running at, so a rate request that the chain cannot satisfy now
+reparents the output onto its own FOD and sets that FOD instead. An output whose
+requested rate the current parent already provides is left alone, so the
+power-up chaining is preserved wherever it is harmless.
+
+This is a driver limitation rather than a board quirk -- any VersaClock 5 that
+powers up chained and is asked for per-output rates hits it -- so the fix is in
+the ops, not in the device tree. The FODs are deliberately not exposed to the
+device tree (vc5_of_clk_get() returns only clk_out[idx]), which is why
+assigned-clock-parents cannot express this.
+
+---
+ drivers/clk/clk-versaclock5.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/clk/clk-versaclock5.c b/drivers/clk/clk-versaclock5.c
+index 1111111..2222222 100644
+--- a/drivers/clk/clk-versaclock5.c
++++ b/drivers/clk/clk-versaclock5.c
+@@ -724,6 +724,7 @@ static int vc5_clk_out_set_parent(struct clk_hw *hw, u8 index)
+ static const struct clk_ops vc5_clk_out_ops = {
+ 	.prepare	= vc5_clk_out_prepare,
+ 	.unprepare	= vc5_clk_out_unprepare,
++	.determine_rate	= __clk_mux_determine_rate,
+ 	.set_parent	= vc5_clk_out_set_parent,
+ 	.get_parent	= vc5_clk_out_get_parent,
+ };
