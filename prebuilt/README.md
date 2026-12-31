@@ -349,7 +349,7 @@ a 3EG.
 
 | 3EG artifact | md5 | result |
 |---|---|---|
-| `basic/BOOT_3EG.BIN` + `basic/system.dtb` + `Image` | `acd69c06` | boots; radio Rev 12.0, six PL cores at `0x84a0…`, 0 probe errors. **DisplayPort failed on this one boot**, see below |
+| `basic/BOOT_3EG.BIN` + `basic/system.dtb` + `Image` | `acd69c06` | **boots clean.** Radio Rev 12.0, six PL cores at `0x84a0…`, 0 probe errors, **all four PS-GTR bound**, 0 PLL timeouts, SATA 6 Gbps, USB super-speed, `internal-xtal` 25 MHz. DisplayPort failed on the FIRST boot of this pairing, before the xin removal, and bound after it — one observation each way, see below |
 | `basic/BOOT_3EG.BIN` + `dpd/system_dpd.dtb` + `Image_dpd` | `acd69c06` | boots, all four PS-GTR bound, **DPD 10.78 / 9.61 dB at 4.8 GHz** |
 | `dpd_pl_fh/BOOT_3EG_dpd_pl_fh.BIN` + `system_dpd_pl_fh.dtb` + `Image_dpd` | `c2ae2a35` | boots, all four PS-GTR bound, **DPD 10.79 / 9.50 dB**, per-region DPD while hopping works |
 
@@ -430,7 +430,27 @@ assume that for a cabled loopback; re-measure there.
   carrier. One failure left the radio wedged with every PHY attribute returning
   `No such device`, cleared by a reboot. Budget retries.
 
-### What the 3EG rows did NOT cover
+### All three variants now boot on the 3EG
+
+`basic`, `dpd` and `dpd_pl_fh` have each been booted on XCZU3EG silicon with the
+fixed kernel and the xin-removed trees, all four PS-GTR devices bound in every
+case. `dpd` and `dpd_pl_fh` additionally carry RF: **10.78 / 9.61 dB** and
+**10.79 / 9.50 dB** at 4.8 GHz.
+
+**All five FH modes were run on `dpd_pl_fh` 3EG**, every one read from the LIVE
+attenuation index: modes 2 and 3 work (dual hop best at **10.26 / 9.87 dB** at
+4756, beating mode 2 at five of seven anchors), modes 0 and 1 apply no hop
+attenuation at all and so cannot be measured, and **mode 4 `PFIR_SWITCH` is a
+silent transmitter** -- it honours the attenuation word and radiates nothing,
+42.4 dB below mode 3 and sitting on the analyser floor. Mode 4 is reachable only
+through debugfs, which does no validation; the device tree caps at `DUAL_HOP`.
+
+**No DPD measured on `basic`, deliberately** -- it is the no-DPD bitstream and
+the agreed scope for it is a boot test. The tree does still carry `adi,dpd` on
+both TX nodes, because DPD comes from the kernel and the device tree rather than
+the PL.
+
+### What the 3EG rows still do NOT cover
 
 No XCZU3EG has been exercised on `basic/system_boost*.dtb`, and
 `basic/legacy-0x84a0a000/BOOT_3EG.BIN` has still never been booted anywhere.
