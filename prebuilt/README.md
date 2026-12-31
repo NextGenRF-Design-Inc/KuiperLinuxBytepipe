@@ -156,8 +156,44 @@ The pre-patch blobs remain in git at `164e41e..0455145`; `git show
 0455145:prebuilt/basic/legacy-0x84a0a000/system_boost.dtb` returns the exact
 blob the 10.75 dB ACPR figure was measured on.
 
-**None of the five has been booted since the patch.** The xin change is verified
-in the blob only.
+**Confirmed on hardware 2026-12-31** -- XCZU3CG, eMMC CID `0x32f5e09a`, the
+matched legacy pair plus the fixed kernel (`BOOT_3CG.BIN` `ece67b3a`, patched
+`system.dtb` `7166eff0`, `Image` `29b685f0` = `6.1.70-psgtr`). The stock kernel
+cannot answer this question at all -- it has no `COMMON_CLK_VC5`, so `1-006a`
+never binds and there is no `internal-xtal` to read.
+
+```
+vc5 bound at 1-006a
+internal-xtal                 25000000 Hz
+  clock-generator.mux         25000000   <- on the crystal, no xin
+    clock-generator.pll     2500000000
+      clock-generator.fod0    27000000 -> out1 -> out2
+      clock-generator.fod2    52000000 -> out3
+      clock-generator.fod3   125000000 -> out4
+cf_axi_dds ... at 0x84A0A000   <- tree and bitstream matched
+adrv9002-phy Rev 12.0, FW 0.22.39, Stream 0.7.15.0, API 68.14.10
+9 iio devices
+```
+
+Two differences from the current-HDL trees, both expected and both consequences
+of this folder deliberately not having the SATA fix:
+
+* **`out2` is still chained off `out1`** here, where on a current-HDL tree it
+  takes `fod1`. Same 27 MHz either way. The reparent follows which consumers
+  claim which outputs, and on this tree two of them never probe.
+* **`out4` sits at enable count 0** because SATA never binds, and `fod1` is left
+  at a leftover 266667002 Hz with nothing attached.
+
+**SATA fails here exactly as the fix predicts**: `ahci-ceva fd0c0000.ahci:
+couldn't get PHY in node ahci: -22`, which is the precise error the
+protocol-instance cell was wrong for. That is a confirmation of the SATA fix's
+diagnosis, from the one tree that still lacks it.
+
+**DisplayPort also still fails on this tree** -- `xilinx-psgtr fd400000.phy:
+lane 3 (type 8, protocol 4): PLL lock timeout`, then `zynqmp-display ... failed
+with error -110`. This tree has **no xin at all**, so this is the cleanest
+evidence yet that the xin was never the DisplayPort cause. See the DP note
+above; it is still not established what is.
 
 **Confirmed on hardware** (XCZU3EG, eMMC CID `0x06aa3782`, `dpd_pl_fh` +
 patched `system_dpd_pl_fh.dtb` md5 `203f032a7978f45057a4069d7f317d51`):
@@ -262,7 +298,7 @@ which is why its `BytePipe 0010` count is 4.
 | `basic/system_boost_fh0.dtb`, `_fh1.dtb` | yes | n/a | **no -- and now redundant, see below** |
 | `dpd/system_dpd.dtb` | yes | n/a | **no** |
 | `Image` (fixed) | n/a | yes | **yes -- 3CG, 2026-12-30** |
-| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a | n/a (xin patched 2026-12-31, not booted) |
+| `basic/legacy-0x84a0a000/*` (5) | **no, by design** -- and the -22 it fails with confirms why the fix exists | n/a | **`system.dtb` yes -- 3CG, 2026-12-31**, matched pair, crystal confirmed |
 
 Measured 2026-12-30 on an XCZU3CG board booting Kuiper from SD, with
 `BOOT.BIN` left on `dpd_pl_fh` and only the kernel and tree replaced:
@@ -314,7 +350,7 @@ recovery is pulling the card. Their trees took the identical `+9/-1` patch.
 | `Image_dpd.pre-psgtr` | **yes** | the kernel the 2026-12-03 work ran on. Superseded, kept so that record stays identifiable by hash |
 | `Image.pre-psgtr` | **assumed** | stock ADI kernel, not separately exercised |
 | `u-boot.elf`, `boot.scr`, FSBLs | **yes** | every boot on this bench uses them |
-| `basic/legacy-0x84a0a000/BOOT_3CG.BIN` and its trees | **yes, extensively** | the bitstream this project's DPD and ACPR results were measured on |
+| `basic/legacy-0x84a0a000/BOOT_3CG.BIN` and its trees | **yes, extensively** | the bitstream this project's DPD and ACPR results were measured on; `system.dtb` re-booted 2026-12-31 after the xin patch |
 | `basic/legacy-0x84a0a000/BOOT_3EG.BIN`, `3EG/system_top.xsa` | **no** | no XCZU3EG board has been available |
 
 ### DPD performance HAS now been measured on these artifacts (2026-12-30)
