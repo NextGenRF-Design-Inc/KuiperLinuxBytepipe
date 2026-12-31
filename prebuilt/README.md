@@ -8,7 +8,7 @@ dpd/          DPD bitstream            TX1 DDS at 0x84a04000
 dpd_pl_fh/    DPD + PL hop generator   TX1 DDS at 0x84a04000
 <root>        kernels, U-Boot, boot.scr, FSBLs -- variant agnostic
 
-basic/legacy-0x84a0a000/   the previous ADI HDL generation, kept intact
+basic/legacy-0x84a0a000/   the previous ADI HDL generation, bitstream-matched
 ```
 
 ## The folders are keyed by address map
@@ -127,9 +127,37 @@ and needed nothing. Each verified by node inventory: exactly one node removed
 (206 -> 205, or 205 -> 204 for the fh trees), no `0x16e3600` constant left, the
 SATA `ceva,*` properties still present, and `leds`/`heartbeat-led` intact.
 
-**`basic/legacy-0x84a0a000/` was deliberately left untouched**, the same policy
-as the SATA fix: it is a matched set for a different bitstream and a measured
-record. Its five trees still carry the xin.
+Then applied to **`basic/legacy-0x84a0a000/`'s five trees as well**, on Adam's
+instruction 2026-12-31: a wrong reference frequency is wrong on every bitstream,
+and the internal crystal is what this board is to use everywhere. This departs
+from the SATA fix's policy, which still leaves that folder alone -- the
+difference is that SATA has never been booted on the legacy bitstream at all,
+while the reference frequency is simply a fact about the part.
+
+Each verified the same way: 207 -> 206 nodes, no `0x16e3600` left, no
+`clock-names = "xin"` in `clock-generator@6a`, and a `dtc` diff of the whole
+tree showing **only** the property pair and the orphaned node removed. The
+legacy set's own deltas are intact -- TX1 still at `0x84a0a000` in all five,
+`adi,fh-mode` still 3/3/0/1/2, the boost property still on four of the five --
+as are the `ceva,ahci` node and `leds`/`heartbeat-led`.
+
+Because this overwrites artifacts that carry measured results, the **pre-patch
+md5s** are recorded here so the measured record stays traceable:
+
+| File | pre-patch md5 | post-patch md5 |
+|---|---|---|
+| `system.dtb` | `07690991f6a0eb43934db3a92cb692fc` | `7166eff09d7a7a33913fabdaced21818` |
+| `system_boost.dtb` | `be8d92c9b81626d61dfba42a89533350` | `efca8aa0deae2fef37b2a1aeb77fbf13` |
+| `system_boost_fh0.dtb` | `93874a5cde6fca18fdf602364b31cd93` | `0438309b485a4ee61555ab9661b533dc` |
+| `system_boost_fh1.dtb` | `7d9e1b4fbfac5ee8e6ac564901d15398` | `7c9052b438605a3d2c95635446643630` |
+| `system_boost_fh2.dtb` | `bbd19f33aa366235684e14abb929751d` | `d4f9a71819a896a7b4c62a547eb5f599` |
+
+The pre-patch blobs remain in git at `164e41e..0455145`; `git show
+0455145:prebuilt/basic/legacy-0x84a0a000/system_boost.dtb` returns the exact
+blob the 10.75 dB ACPR figure was measured on.
+
+**None of the five has been booted since the patch.** The xin change is verified
+in the blob only.
 
 **Confirmed on hardware** (XCZU3EG, eMMC CID `0x06aa3782`, `dpd_pl_fh` +
 patched `system_dpd_pl_fh.dtb` md5 `203f032a7978f45057a4069d7f317d51`):
@@ -174,11 +202,12 @@ diff showing exactly nine added lines and one changed one:
 the patched blobs property-for-property inside that node (`phys` differs only in
 the `&psgtr` phandle, which is per-tree).
 
-**`basic/legacy-0x84a0a000/` was deliberately left untouched.** It is a matched
-set for a different bitstream and the artifacts this project's DPD and ACPR
-figures were measured on; patching it would both break the guarantee that
-nothing in it can be mispaired with anything outside and overwrite a measured
-record.
+**`basic/legacy-0x84a0a000/` does not get the SATA fix.** It is a matched set
+for a different bitstream and the artifacts this project's DPD and ACPR figures
+were measured on, and SATA has never been booted on that bitstream at all, so
+the fix there would be an untested change to a measured record. (The vc5 xin
+*was* removed from those five trees on 2026-12-31 -- see that section for why
+the two were decided differently, and for the pre-patch hashes.)
 
 ### The kernel half: `Image` and `Image_dpd` are now the FIXED kernels
 
@@ -233,7 +262,7 @@ which is why its `BytePipe 0010` count is 4.
 | `basic/system_boost_fh0.dtb`, `_fh1.dtb` | yes | n/a | **no -- and now redundant, see below** |
 | `dpd/system_dpd.dtb` | yes | n/a | **no** |
 | `Image` (fixed) | n/a | yes | **yes -- 3CG, 2026-12-30** |
-| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a | n/a |
+| `basic/legacy-0x84a0a000/*` (5) | **no, by design** | n/a | n/a (xin patched 2026-12-31, not booted) |
 
 Measured 2026-12-30 on an XCZU3CG board booting Kuiper from SD, with
 `BOOT.BIN` left on `dpd_pl_fh` and only the kernel and tree replaced:
