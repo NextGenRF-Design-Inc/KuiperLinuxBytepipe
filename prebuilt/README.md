@@ -178,9 +178,9 @@ adrv9002-phy Rev 12.0, FW 0.22.39, Stream 0.7.15.0, API 68.14.10
 Two differences from the current-HDL trees, both expected and both consequences
 of this folder deliberately not having the SATA fix:
 
-* **`out2` is still chained off `out1`** here, where on a current-HDL tree it
-  takes `fod1`. Same 27 MHz either way. The reparent follows which consumers
-  claim which outputs, and on this tree two of them never probe.
+* **`out2` is chained off `out1`** here. That is not a legacy trait -- the
+  current-HDL `basic` tree does the same on this board. Same 27 MHz either way.
+  See the out2 note above.
 * **`out4` sits at enable count 0** because SATA never binds, and `fod1` is left
   at a leftover 266667002 Hz with nothing attached.
 
@@ -209,10 +209,35 @@ zero psgtr messages of any kind -- no PLL lock timeout, no phy poweron failure
 ahci-ceva 2 ports 6 Gbps, UDC super-speed, zynqmp-display bound, radio Rev 12.0
 ```
 
-**out2 is now on its own FOD.** This file previously recorded out2 as "still
-chained off out1 -- harmless, it wants that rate". With the xin gone all four
-outputs take their own FOD. Minor, but it means the earlier description is out
-of date rather than merely incomplete.
+**Confirmed again end-to-end on 2026-12-31**, this time booting a stock-Kuiper
+card from SD rather than swapping files on a running board -- 3CG, `root=/dev/
+mmcblk0p2`, all four files verified on the running system (`Image` `29b685f0`,
+`system.dtb` `638ba758`, `BOOT.BIN` `9e2ffa67`, `boot.scr` `b0c3c8c2`):
+
+```
+internal-xtal 25000000 Hz          fod2 -> out3  52000000   fod3 -> out4 125000000
+fd400000.phy  xilinx-psgtr         ff9d0000.usb  dwc3-xilinx
+ahci-ceva  AHCI 0001.0301  2 ports 6 Gbps      zynqmp-display  probed
+PLL lock timeouts: 0
+deferred probe pending: 1 -- fd4a0000.display:zynqmp-dp-snd-card only
+```
+
+This is the configuration a user actually gets from the README, so it is the one
+that matters: the four-deferred-probe failure is gone and only the known
+`zynqmp-dp-snd-card` item remains.
+
+**out2's parent is configuration-dependent, and this file said otherwise.** It
+briefly claimed "with the xin gone all four outputs take their own FOD", which is
+**refuted**: on 2026-12-31, 3CG + `basic/system.dtb` + `Image`, with no xin,
+`out2` is chained off `out1` and `fod1` sits unused at 266667002 Hz. On the 3EG
+with `system_dpd_pl_fh.dtb` it took `fod1`. Both were measured; the parent
+depends on the tree, not on the xin.
+
+It does not matter either way -- `out1` and `out2` are both 27 MHz, so out2 gets
+the rate it wants from either parent. **What the reparent patch is actually for
+is `out3` and `out4`**, which must leave `fod0` to reach 52 and 125 MHz, and
+those are on their own FODs in every configuration measured. Do not read an out2
+parent as a pass/fail signal.
 
 **What this is NOT.** It is not established as a fix for anything. The one
 DisplayPort failure seen on the 3EG was on a tree carrying this xin, but another
