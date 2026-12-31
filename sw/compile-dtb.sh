@@ -21,3 +21,4 @@ bash "$SW_DIR/add-zynqmp-dtb.sh" bytepipe.dtb
 make xilinx/bytepipe.dtb
 copy_file arch/arm64/boot/dts/xilinx/bytepipe.dtb "$WORKSPACE/system.dtb"
 copy_file "$WORKSPACE/system.dtb" "$BOOT_PATH/system.dtb"
+install_boot_scr

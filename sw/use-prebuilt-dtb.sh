@@ -40,3 +40,4 @@ fi
 [[ $# -le 1 ]] || fail 'Expected optional BOOT_PATH.'
 boot_required "${1:-}"
 copy_file "$MY_APP_DIR/prebuilt/$VARIANT/$FILE" "$BOOT_PATH/system.dtb"
+install_boot_scr

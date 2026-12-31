@@ -16,3 +16,4 @@ copy_file "$MY_APP_DIR/prebuilt/zynqmp_fsbl_${MODEL,,}.elf" "$WORKSPACE/fsbl.elf
 cd "$WORKSPACE"
 bash "$SW_DIR/build_zynqmp_boot_bin_external_fsbl.sh" system_top.xsa u-boot.elf download
 copy_file "$WORKSPACE/output_boot_bin/BOOT.BIN" "$BOOT_PATH/BOOT.BIN"
+install_boot_scr

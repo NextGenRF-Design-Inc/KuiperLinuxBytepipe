@@ -26,3 +26,4 @@ case $1 in
     prebuilt) copy_file "$MY_APP_DIR/prebuilt/Image" "$BOOT_PATH/Image" ;;
     stock) copy_file "$BOOT_PATH/zynqmp-common/Image" "$BOOT_PATH/Image" ;;
 esac
+install_boot_scr

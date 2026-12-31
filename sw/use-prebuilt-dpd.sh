@@ -100,10 +100,11 @@ if [[ $MODE == full ]]; then
     copy_file "$MY_APP_DIR/prebuilt/dpd/BOOT_3CG_dpd.BIN" "$BOOT_PATH/BOOT.BIN"
     copy_file "$MY_APP_DIR/prebuilt/dpd/system_dpd.dtb"   "$BOOT_PATH/system.dtb"
 fi
+install_boot_scr
 sync
 
 printf '\nInstalled (%s mode):\n' "$MODE"
-for f in Image BOOT.BIN system.dtb; do
+for f in Image BOOT.BIN system.dtb boot.scr; do
     [[ -f $BOOT_PATH/$f ]] && printf '  %-12s %s\n' "$f" "$(md5sum "$BOOT_PATH/$f" | cut -d' ' -f1)"
 done
 cat <<'WARN'

@@ -67,7 +67,28 @@ The flashing scripts in this section are Linux only. On Windows, write the card 
 
    For Kuiper’s stock kernel, copy `E:\zynqmp-common\Image` to `E:\Image` instead.
 
-The remaining boot files are installed the same way: copy the chosen variant’s `BOOT.BIN`, `system.dtb` and `prebuilt\boot.scr` from `prebuilt/` to the root of the BOOT drive. **`BOOT.BIN` and `system.dtb` must come from the same variant** — they encode different PL addresses, and crossing them breaks the transmit path with no error at all, so check both before you copy. See [`prebuilt/README.md`](prebuilt/README.md) for the file names. Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
+6. **Install `boot.scr`. This one is not optional, and leaving it out does not look like an error.**
+
+   ```powershell
+   Copy-Item .\prebuilt\boot.scr E:\boot.scr -Force
+   ```
+
+   A stock Kuiper flash does **not** put a `boot.scr` on the card — it ships `uEnv.txt` instead. `boot.scr` is what tells U-Boot to load the kernel and device tree from the SD card at all. Without it the board still boots, from whatever U-Boot finds next, which on a Bytepipe with a provisioned eMMC means **the eMMC's own kernel and tree**. The files you copied in steps 5 and 7 are then never read.
+
+   The symptom is four deferred probes and no mention of a missing file:
+
+   ```
+   platform fd400000.phy:     deferred probe pending
+   platform fd4a0000.display: deferred probe pending
+   platform fd0c0000.ahci:    deferred probe pending
+   platform ff9d0000.usb:     deferred probe pending
+   ```
+
+   That is the PS-GTR chain going down behind an unbound VersaClock, because the eMMC kernel has no `COMMON_CLK_VC5`. If you see it, check `uname -r` **on the board** before anything else: it should be `6.1.70-psgtr`, and if it is not, `boot.scr` is the first thing to look for.
+
+7. Copy the chosen variant's `BOOT.BIN` and `system.dtb` from `prebuilt/` to the root of the BOOT drive. **They must come from the same variant** — they encode different PL addresses, and crossing them breaks the transmit path with no error at all, so check both before you copy. See [`prebuilt/README.md`](prebuilt/README.md) for the file names.
+
+Then eject the card with *Safely Remove Hardware* so Windows flushes its write cache.
 
 ## Install boot files
 
@@ -223,6 +244,21 @@ Install `boot.scr` and flush pending writes:
 ```bash
 bash sw/finalize-sd.sh "$BOOT_PATH"
 ```
+
+On Linux you do not have to remember this: `sw/flash-kuiper.py` installs
+`boot.scr` right after the kernel, and every script that writes to the BOOT
+partition installs it too, so the card cannot end up without one by skipping a
+step. This command is the final check and the `sync`.
+
+It matters because `boot.scr` is what points U-Boot at the SD card's own kernel
+and device tree, and **a stock Kuiper flash ships `uEnv.txt` and no `boot.scr`
+at all**. Without one the board still boots — from whatever U-Boot finds next,
+which on a Bytepipe with a provisioned eMMC is the eMMC's own kernel and tree —
+and everything installed above is silently ignored. It presents as
+`fd400000.phy`, `fd4a0000.display`, `fd0c0000.ahci` and `ff9d0000.usb` all stuck
+in `deferred probe pending`, which points at the clock chip rather than at the
+real cause. Confirm with `uname -r` **on the board**: it must report
+`6.1.70-psgtr`.
 
 Safely eject the card, boot Bytepipe from SD, and check the serial console at **115200 baud**. Run `iio_info` to inspect detected IIO devices.
 

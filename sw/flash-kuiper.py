@@ -173,6 +173,15 @@ def flash(device, image, kernel, mount_dir, cache):
         if not source.is_file():
             raise RuntimeError(f'Kernel not found: {source}')
         run('sudo', 'cp', '--', source, boot / 'Image')
+        # boot.scr points U-Boot at this card's kernel and tree. A stock Kuiper
+        # image ships uEnv.txt and no boot.scr, and without one the board boots
+        # whatever U-Boot finds next -- on a board with a provisioned eMMC, the
+        # eMMC's own kernel and tree -- silently ignoring everything installed
+        # here. Install it now so the card is never left without it.
+        boot_scr = REPO / 'prebuilt/boot.scr'
+        if not boot_scr.is_file():
+            raise RuntimeError(f'boot.scr not found: {boot_scr}')
+        run('sudo', 'cp', '--', boot_scr, boot / 'boot.scr')
         run('sync')
     except BaseException:
         if mounted_here:

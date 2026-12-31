@@ -24,6 +24,26 @@ copy_file() {
     cp -f -- "$1" "$2"
     printf 'Copied %s -> %s\n' "$1" "$2"
 }
+# boot.scr is what points U-Boot at the SD card's own kernel and device tree.
+# A stock Kuiper flash ships uEnv.txt and NO boot.scr. Without one the board
+# still boots -- from whatever U-Boot finds next, which on a Bytepipe with a
+# provisioned eMMC is the eMMC's own kernel and tree -- and everything these
+# scripts install is then silently ignored. It presents as fd400000.phy,
+# fd4a0000.display, fd0c0000.ahci and ff9d0000.usb all stuck in "deferred probe
+# pending", which points at the clock chip rather than at the real cause.
+# Every script that writes to BOOT calls this, so no skipped step can leave the
+# card without it. Requires BOOT_PATH, i.e. call after boot_required.
+install_boot_scr() {
+    local src=$MY_APP_DIR/prebuilt/boot.scr dst=$BOOT_PATH/boot.scr
+    file_required "$src"
+    if [[ -f $dst ]] && cmp -s -- "$src" "$dst"; then
+        printf 'boot.scr already current: %s\n' "$dst"
+    else
+        cp -f -- "$src" "$dst"
+        printf 'Installed boot.scr -> %s\n' "$dst"
+    fi
+}
+
 workspace() { mkdir -p -- "$WORKSPACE"; }
 compiler() {
     export CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}

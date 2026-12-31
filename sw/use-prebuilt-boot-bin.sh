@@ -44,3 +44,4 @@ case $VARIANT in
     dpd_pl_fh) SRC="prebuilt/dpd_pl_fh/BOOT_${MODEL}_dpd_pl_fh.BIN" ;;
 esac
 copy_file "$MY_APP_DIR/$SRC" "$BOOT_PATH/BOOT.BIN"
+install_boot_scr
