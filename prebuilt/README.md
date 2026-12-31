@@ -226,6 +226,20 @@ This is the configuration a user actually gets from the README, so it is the one
 that matters: the four-deferred-probe failure is gone and only the known
 `zynqmp-dp-snd-card` item remains.
 
+**Why `zynqmp-dp-snd-card` never binds, identified 2026-12-31.** The
+`xlnx,zynqmp-dpsub-1.7` node declares `assigned-clocks` for the three DP clocks
+and carries **no `assigned-clock-rates`**, so `dp_audio_ref` is never programmed
+and `xilinx-dp-snd-codec` fails with "Failed to get required clock freq" (-22).
+DP **video** is unaffected. Xilinx's ZynqMP reference trees set
+`assigned-clock-rates = <27000000>, <24576000>, <27000000>`. Not fixed here --
+no variant needs DP audio, and it warrants its own boot test.
+
+**The psgtr protocol-instance cell is a SATA fix only.** Reverting it alone on
+`basic/system.dtb` (`0x01` -> `0x00`, one line, OOB params left in place) broke
+SATA with `couldn't get PHY in node ahci: -22` and left DisplayPort probing;
+restoring it brought SATA back. Tested both directions on a 3CG, 2026-12-31. Do
+not expect it to change DisplayPort.
+
 **out2's parent is configuration-dependent, and this file said otherwise.** It
 briefly claimed "with the xin gone all four outputs take their own FOD", which is
 **refuted**: on 2026-12-31, 3CG + `basic/system.dtb` + `Image`, with no xin,
